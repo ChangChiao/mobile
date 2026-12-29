@@ -17,6 +17,7 @@ const MODELS = {
   iphone6s: { name: 'iPhone 6s', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
   iphone8: { name: 'iPhone 8', dock: true, keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
   iphone12pro: { name: 'iPhone 12 Pro', dock: '磁吸充電', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
+  iphone15pro: { name: 'iPhone 15 Pro', dock: '磁吸充電', keys: touchKeys(row('A', '動作按鈕，按住'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {

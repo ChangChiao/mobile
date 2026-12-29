@@ -1,5 +1,6 @@
 // 共用舞台：渲染器、棚燈、幾何工具、輸入與主迴圈。單位 mm。
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createOS, W } from './os.js';
 import * as A from './audio.js';
 
@@ -44,15 +45,25 @@ export const decal = (t, w, h, z, m = {}) => { const o = mesh(new THREE.PlaneGeo
 
 // ---------- 螢幕與光暈 ----------
 const K = 4;
-export function addScreen(w, h, y, z, H, gw = w + 1.6, gh = h + 1.45, p = phone, LW = W, k = K) { // 點亮的面板 + 只疊加反射的玻璃
+export function addScreen(w, h, y, z, H, gw = w + 1.6, gh = h + 1.45, p = phone, LW = W, k = K, r = 0) { // r：面板圓角半徑
+  const pane = (w, h) => { if (!r) return new THREE.PlaneGeometry(w, h); const g = new THREE.ShapeGeometry(rr(w, h, r), 32), q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / w + .5, q.getY(i) / h + .5); return g; };
+  // 點亮的面板 + 只疊加反射的玻璃
   const el = document.createElement('canvas'); el.width = Math.round(LW * k); el.height = Math.round(H * k);
   const t = new THREE.CanvasTexture(el); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
-  mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, y, z, p).receiveShadow = false;
-  const o = mesh(new THREE.PlaneGeometry(gw, gh), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, y, z + .07, p); o.castShadow = o.receiveShadow = false;
+  mesh(pane(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, y, z, p).receiveShadow = false;
+  const o = mesh(pane(gw, gh), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, y, z + .07, p); o.castShadow = o.receiveShadow = false;
   return { g: el.getContext('2d'), t, k, glass: o };
 }
 export function makeGlow(parent, x, y, z) {
   const t = tex(64, 64, 2, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.2, 'rgba(235,244,255,.6)'); q.addColorStop(1, 'rgba(220,235,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); s.position.set(x, y, z); s.scale.set(48, 48, 1); s.visible = false; parent.add(s); return s;
+}
+
+// 磁吸充電器（通用造型），z 為背面玻璃的高度；回傳 moveDock(0..1)
+export function magPuck(back, z) {
+  const puck = new THREE.Group(), R = 27.9, al = phys({ color: 0xc9ccd0, metalness: .55, roughness: .36 }), white = phys({ color: 0xeeeff1, roughness: .45 }); back.add(puck);
+  mesh(new THREE.CylinderGeometry(R - .6, R - .6, .6, 96).rotateX(Math.PI / 2), white, 0, 0, .3, puck); mesh(new THREE.LatheGeometry([[0, .6], [R - .3, .6], [R, 1], [R, 4.1], [R - .35, 4.7], [R - 1.1, 4.9], [0, 4.9]].map(p => new THREE.Vector2(...p)), 96).rotateX(Math.PI / 2), al, 0, 0, 0, puck);
+  mesh(new RoundedBoxGeometry(4.6, 7, 3.4, 5, 1.5), white, 0, -R - 3, 2.7, puck); mesh(new THREE.CylinderGeometry(1.35, 1.35, 75, 20), white, 0, -R - 43, 2.7, puck);
+  return v => { puck.visible = v > .01; puck.position.set(0, -(1 - v) * 30, z + .05 + (1 - v) * 60); };
 }
 
 // ---------- 可按的零件 ----------
@@ -152,7 +163,7 @@ export function start(cfg) {
     const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0)) * 1.15 / half / cam.aspect) / zoom + 7;
     shadow.scale.y = 1 + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV); if (cfg.moveDock) { dockV += (dockT - dockV) * (1 - Math.exp(-dt * (calm ? 60 : 7))); cfg.moveDock(dockV); }
-    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
+    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
     cfg.light(os.lit(), C);
     cfg.lcd.g.setTransform(cfg.lcd.k, 0, 0, cfg.lcd.k, 0, 0); os.frame(cfg.lcd.g, t); cfg.lcd.t.needsUpdate = true; renderer.render(scene, cam);
   });

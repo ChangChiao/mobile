@@ -1,7 +1,7 @@
 // iPhone 12 Pro 機身（觸控）。單位：mm，71.5 x 146.7 x 7.4，y 由上緣量起，比例取自實機照片。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { phone, phys, tex, mesh, rr, ext, loft, decal, key, addScreen, makeGlow, start } from './stage.js';
+import { phone, phys, tex, mesh, rr, ext, loft, decal, key, addScreen, makeGlow, magPuck, start } from './stage.js';
 import { createTouch, TW } from './touch.js';
 import { vol } from './audio.js';
 
@@ -23,7 +23,7 @@ for (const s of [-1, 1]) for (const y of [15.2, 131.5]) mesh(new THREE.BoxGeomet
 mesh(new THREE.BoxGeometry(1.1, .06, 6.3), mGap, 21.2, BH / 2, 0); mesh(new THREE.BoxGeometry(1.1, .06, 6.3), mGap, -20.9, -BH / 2, 0);
 
 // ---------- 正面：瀏海、聽筒、前鏡頭與感測器 ----------
-const SW = 64.6, SH = SW * TH / TW, lcd = addScreen(SW, SH, 0, ZF + .02, TH, SW, SH, phone, TW, 3); key(lcd.glass, 'screen');
+const SW = 64.6, SH = SW * TH / TW, lcd = addScreen(SW, SH, 0, ZF + .02, TH, SW, SH, phone, TW, 3, 7.8); key(lcd.glass, 'screen');
 const NY = Y(5.6), top = ZF + .11; mesh(new THREE.ShapeGeometry(rr(8, 1.3, .65), 16), mGrey, .4, NY, top); mesh(new THREE.ShapeGeometry(rr(7.7, 1, .5), 16), mDark, .4, NY, top + .01);
 { const t = tex(7.7, 1, 64, g => { g.fillStyle = 'rgba(160,164,170,.75)'; for (let i = 0; i < 27; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(.3 + i * .27 + (j % 2) * .13, .25 + j * .25, .075, 0, 7); g.fill(); } }); decal(t, 7.7, 1, top + .02).position.set(.4, NY, top + .02); }
 mesh(new THREE.CircleGeometry(1.15, 40), mLens, 7.8, NY, top); mesh(new THREE.CircleGeometry(.5, 32), phys({ color: 0x1a2f6e, roughness: .02, clearcoat: 1, iridescence: 1 }), 7.8, NY, top + .01); for (const [x, r] of [[-13.6, 1.5], [-7.6, 1.5], [13.4, 1.3]]) mesh(new THREE.CircleGeometry(r, 40), mSensor, x, NY, top);
@@ -54,16 +54,13 @@ mesh(new THREE.CircleGeometry(7.4, 96), mMark, 0, Y(72.7), ZF + .02, back); // �
 const ink = tex(44, 6, 40, (g, C = COLORS.blue) => { g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 1.25px ${SANS}`; g.fillText('Fan-made web replica. Not an Apple product.', 22, 1.8); g.fillText('146.7 x 71.5 x 7.4 mm   189 g', 22, 3.7); });
 { const o = decal(ink, 44, 6, 0); back.add(o); o.position.set(0, Y(130), ZF + .02); }
 
-// ---------- 磁吸充電器（通用造型） ----------
-const puck = new THREE.Group(); back.add(puck); const PR = 27.9, mAl = phys({ color: 0xc9ccd0, metalness: .55, roughness: .36 }), white = phys({ color: 0xeeeff1, roughness: .45 });
-mesh(new THREE.CylinderGeometry(PR - .6, PR - .6, .6, 96).rotateX(Math.PI / 2), white, 0, 0, .3, puck); mesh(new THREE.LatheGeometry([[0, 4.9], [PR - 1.1, 4.9], [PR - .35, 4.7], [PR, 4.1], [PR, 1], [PR - .3, .6], [0, .6]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 96).rotateX(Math.PI / 2), mAl, 0, 0, 0, puck);
-mesh(new RoundedBoxGeometry(4.6, 7, 3.4, 5, 1.5), white, 0, -PR - 3, 2.7, puck); mesh(new THREE.CylinderGeometry(1.35, 1.35, 75, 20), white, 0, -PR - 43, 2.7, puck);
+const moveDock = magPuck(back, ZF);
 
 start({
   spec: { id: 'iphone12pro', name: 'iPhone 12 Pro', mp: 12, h: TH, skin: 'market', softBack: true, inset: true, faceId: true, press: true, qi: true, mag: true, haptic: true, about: 'iPhone 12 Pro 網頁重現\n\n螢幕 6.1 吋 1170 x 2532\n相機 1200 萬畫素三鏡頭、光學雷達\n尺寸 146.7 x 71.5 x 7.4 mm\n重量 189 g\n\n系統「夜市」為原創設計。\n長按桌面 App 可叫出捷徑，\n從螢幕底部上滑回主畫面。\n臉部解鎖只是動畫，\n不會開相機，也不會辨識臉。\n電量是示範用的假數字。\n愛好者作品，與原廠無關。' },
   createOS: createTouch, touch: { w: SW, h: SH, W: TW, H: TH }, colors: COLORS, half: BH / 2, wide: EDGE, dockView: 'back', lcd, led: mLed, glow, travel: .2,
   keymap: { Escape: 'back', h: 'home', p: 'power', s: 'mute' },
-  moveDock(v) { puck.visible = v > .01; puck.position.set(0, -(1 - v) * 30, ZF + .05 + (1 - v) * 60); },
+  moveDock,
   paint(C) { mSteel.color.set(C.steel); mBack.color.set(C.back); mBump.color.set(C.bump); mGap.color.set(C.gap); mMark.color.set(C.mark); ink.redraw(C); },
   light() { tab.position.z = vol.v ? .45 : -.45; flag.visible = !vol.v; }, // 開關位置跟著靜音狀態
 });
