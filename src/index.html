@@ -34,17 +34,14 @@ aside h2{display:none}aside .row{justify-content:center}button,.model{padding:6p
 <canvas id="gl" tabindex="0" aria-label="可操作的 3D {{NAME}} 手機"></canvas>
 <h1>{{NAME}}</h1>
 <dl id="keys">
-<dt>拖曳</dt><dd>轉動手機</dd><dt>滾輪</dt><dd>縮放</dd>
-<dt>方向鍵</dt><dd>導覽鍵</dd><dt>Enter</dt><dd>中央確認鍵</dd>
-<dt>Q / W</dt><dd>左、右軟鍵</dd>{{KEYS}}<dt>⌫</dt><dd>C 清除鍵</dd>
-<dt>0–9 * #</dt><dd>數字鍵</dd><dt>+ / −</dt><dd>音量鍵</dd><dt>空白鍵</dt><dd>快門</dd><dt>L</dt><dd>{{COVER}}</dd>
+{{KEYS}}
 </dl>
 <aside>
 <div><h2>機型</h2><div class="row">{{MODELS}}</div></div>
 <div><h2>機身顏色</h2><div class="row" id="colors"></div></div>
 <div><h2>視角</h2><div class="row" id="views">
 <button data-v="front">正面</button><button data-v="back">背面</button><button data-v="left">左側</button><button data-v="right">右側</button></div></div>
-<div><h2>動作</h2><div class="row"><button id="cover">開關{{COVER}}</button><button id="ring">模擬來電</button></div></div>
+<div><h2>動作</h2><div class="row">{{COVER}}<button id="ring">模擬來電</button></div></div>
 </aside>
 <div id="err">這個瀏覽器無法啟用 WebGL，請開啟硬體加速或換一個瀏覽器。</div>
 <script>/*BUNDLE*/</script>

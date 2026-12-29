@@ -2,17 +2,21 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 
+const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`, view = row('拖曳', '轉動手機') + row('滾輪', '縮放');
+const keypad = (cover, ...extra) => view + row('方向鍵', '導覽鍵') + row('Enter', '中央確認鍵') + row('Q / W', '左、右軟鍵') + extra.join('') + row('⌫', '清除') + row('0-9 * #', '數字鍵') + row('+ / −', '音量鍵') + row('空白鍵', '快門') + row('L', cover);
+const callKeys = row('A / Esc', '通話、掛斷鍵');
 const MODELS = {
-  k550i: { name: 'K550i', cover: '鏡頭蓋', keys: '<dt>Esc</dt><dd>返回鍵</dd>' },
-  c510: { name: 'C510', cover: '鏡頭蓋', keys: '<dt>A / Esc</dt><dd>通話、掛斷鍵</dd><dt>E</dt><dd>快速選單鍵</dd>' },
-  n5200: { name: '5200', cover: '滑蓋', keys: '<dt>A / Esc</dt><dd>通話、掛斷鍵</dd><dt>M</dt><dd>音樂鍵</dd>' },
+  k550i: { name: 'K550i', cover: '鏡頭蓋', keys: keypad('鏡頭滑蓋', row('Esc', '返回鍵')) },
+  c510: { name: 'C510', cover: '鏡頭蓋', keys: keypad('鏡頭滑蓋', callKeys, row('E', '快速選單鍵')) },
+  n5200: { name: '5200', cover: '滑蓋', keys: keypad('滑蓋', callKeys, row('M', '音樂鍵')) },
+  wildfires: { name: 'Wildfire S', keys: row('點、滑螢幕', '操作手機') + row('拖曳機身', '轉動手機') + row('滾輪', '縮放') + row('H', '主畫面鍵') + row('M', '選單鍵') + row('Esc', '返回鍵') + row('S', '搜尋鍵') + row('P', '電源鍵') + row('+ / −', '音量鍵') + row('空白鍵', '相機、快門') },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
   const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}>${v.name}</a>`).join('');
-  const page = html.replaceAll('{{NAME}}', m.name).replaceAll('{{COVER}}', m.cover).replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
+  const page = html.replaceAll('{{NAME}}', m.name).replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
   writeFileSync(`${id}.html`, page);
   console.log(`${id}.html`, (page.length / 1024).toFixed(0) + ' KB');
 }));
