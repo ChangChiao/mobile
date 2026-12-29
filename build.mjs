@@ -13,6 +13,7 @@ const MODELS = {
   wildfires: { name: 'Wildfire S', keys: touchKeys(row('S', '搜尋鍵')) },
   xperiamini: { name: 'XPERIA mini', keys: touchKeys() },
   iphone4s: { name: 'iPhone 4S', keys: touchKeys(row('S', '靜音開關'), '') },
+  iphone5s: { name: 'iPhone 5s', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖') },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
