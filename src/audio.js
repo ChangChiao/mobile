@@ -7,7 +7,9 @@ export function ctx() {
   out.gain.value = (vol.v / 8) ** 1.5;
   return ac;
 }
+const quiet = () => navigator.userActivation && !navigator.userActivation.hasBeenActive; // 使用者還沒操作前，瀏覽器不允許出聲
 export function tone(f, d = .1, { type = 'sine', g = .12, at = 0 } = {}) {
+  if (quiet()) return;
   const a = ctx(), t = a.currentTime + at, o = a.createOscillator(), e = a.createGain();
   o.type = type; o.frequency.value = f;
   e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .006);
@@ -15,6 +17,7 @@ export function tone(f, d = .1, { type = 'sine', g = .12, at = 0 } = {}) {
   o.connect(e).connect(out); o.start(t); o.stop(t + d + .02);
 }
 function burst(d, freq, g) {
+  if (quiet()) return;
   const a = ctx(), n = a.sampleRate * d | 0, b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
   for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
   const s = a.createBufferSource(), f = a.createBiquadFilter(), e = a.createGain();
