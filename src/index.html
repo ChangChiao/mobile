@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>K550i 網頁重現</title>
+<title>{{NAME}} 網頁重現</title>
 <style>
 :root{--bg1:#c9ced2;--bg2:#8b949b;--ink:#1b2126;--soft:#3c464e}
 *{box-sizing:border-box}
@@ -14,10 +14,10 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outlin
 aside{position:fixed;right:40px;top:50%;transform:translateY(-50%);width:180px;display:grid;gap:22px}
 aside h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
-button{font:inherit;color:var(--ink);background:rgba(255,255,255,.42);border:0;border-radius:7px;padding:7px 12px;cursor:pointer;white-space:nowrap}
-button:hover{background:rgba(255,255,255,.75)}
-button:focus-visible{outline:2px solid #1746d1;outline-offset:2px}
-button[aria-pressed=true]{background:#1b2126;color:#fff}
+button,.model{font:inherit;text-decoration:none;color:var(--ink);background:rgba(255,255,255,.42);border:0;border-radius:7px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button:hover,.model:hover{background:rgba(255,255,255,.75)}
+button:focus-visible,.model:focus-visible{outline:2px solid #1746d1;outline-offset:2px}
+button[aria-pressed=true],.model[aria-current]{background:#1b2126;color:#fff}
 .sw{width:34px;height:34px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
 .sw[aria-pressed=true]{outline:2px solid #1b2126;outline-offset:3px}
 h1{position:fixed;left:40px;top:32px;margin:0;font-size:44px;line-height:1;font-weight:600;letter-spacing:-.01em;pointer-events:none}
@@ -25,25 +25,23 @@ h1{position:fixed;left:40px;top:32px;margin:0;font-size:44px;line-height:1;font-
 #keys dt{font-weight:600;color:var(--ink)}#keys dd{margin:0}
 #err{position:fixed;inset:0;display:none;place-content:center;text-align:center;padding:30px}
 @media(max-width:900px){h1{left:14px;top:10px;font-size:20px}#keys{display:none}
-aside{top:auto;bottom:0;right:0;left:0;width:auto;transform:none;gap:8px;padding:10px 12px 14px;justify-items:center}
-aside h2{display:none}aside .row{justify-content:center}button{padding:6px 10px}.sw{width:28px;height:28px}}
+aside{top:auto;bottom:0;right:0;left:0;width:auto;transform:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:10px 12px 14px}
+aside h2{display:none}aside .row{justify-content:center}button,.model{padding:6px 10px}.sw{width:28px;height:28px}}
 @media(max-height:620px) and (min-width:901px){aside{gap:12px}}
 </style>
 </head>
 <body>
-<canvas id="gl" tabindex="0" aria-label="可操作的 3D K550i 手機"></canvas>
-<h1>K550i</h1>
+<canvas id="gl" tabindex="0" aria-label="可操作的 3D {{NAME}} 手機"></canvas>
+<h1>{{NAME}}</h1>
 <dl id="keys">
 <dt>拖曳</dt><dd>轉動手機</dd><dt>滾輪</dt><dd>縮放</dd>
 <dt>方向鍵</dt><dd>導覽鍵</dd><dt>Enter</dt><dd>中央確認鍵</dd>
-<dt>Q / W</dt><dd>左、右軟鍵</dd><dt>Esc</dt><dd>返回鍵</dd><dt>⌫</dt><dd>C 清除鍵</dd>
+<dt>Q / W</dt><dd>左、右軟鍵</dd>{{KEYS}}<dt>⌫</dt><dd>C 清除鍵</dd>
 <dt>0–9 * #</dt><dd>數字鍵</dd><dt>+ / −</dt><dd>音量鍵</dd><dt>空白鍵</dt><dd>快門</dd><dt>L</dt><dd>鏡頭滑蓋</dd>
 </dl>
 <aside>
-<div><h2>機身顏色</h2><div class="row" id="colors">
-<button class="sw" data-c="black" aria-label="黑色" style="background:#0b0c10"></button>
-<button class="sw" data-c="white" aria-label="珍珠白" style="background:#eeeef0"></button>
-<button class="sw" data-c="plum" aria-label="梅紅" style="background:#4d0f26"></button></div></div>
+<div><h2>機型</h2><div class="row">{{MODELS}}</div></div>
+<div><h2>機身顏色</h2><div class="row" id="colors"></div></div>
 <div><h2>視角</h2><div class="row" id="views">
 <button data-v="front">正面</button><button data-v="back">背面</button><button data-v="left">左側</button><button data-v="right">右側</button></div></div>
 <div><h2>動作</h2><div class="row"><button id="cover">開關鏡頭蓋</button><button id="ring">模擬來電</button></div></div>

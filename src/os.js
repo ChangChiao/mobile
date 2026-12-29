@@ -1,7 +1,7 @@
-// 手機系統：176x220 邏輯解析度。圖示、桌布、遊戲皆為原創繪製。
+// 手機系統：邏輯寬 176，高度依機型（spec.h）。圖示、桌布、遊戲皆為原創繪製。
 import * as A from './audio.js';
 
-export const W = 176, H = 220;
+export const W = 176;
 const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 const THEMES = [
   { name: '深海', a: '#02040c', b: '#0a3fd0', hi: '#39a0ff', sel: '#1d5fd8' },
@@ -11,13 +11,13 @@ const THEMES = [
 const pad = n => String(n).padStart(2, '0');
 const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const ms = s => pad(s / 60 | 0) + ':' + pad(s % 60 | 0);
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem('k550i.' + k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem('k550i.' + k, JSON.stringify(v)); } catch { /* 私密模式 */ } };
-
-export function createOS(hw) {
+export function createOS(spec, hw) {
+  const H = spec.h, dH = H - 220, RH = (H - 62.5) / 7;
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(spec.id + '.' + k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(spec.id + '.' + k, JSON.stringify(v)); } catch { /* 私密模式 */ } };
   let c, now = 0, power = 'boot', bootAt = 0, lastKey = 0, locked = false, toast = null, torch = false, alarmFired = '';
   let stack = [];
-  const st = { theme: load('theme', 0), ring: load('ring', 0), alarm: load('alarm', null), best: load('best', 0), wall: null };
+  const st = { theme: load('theme', 0), ring: load('ring', 0), alarm: load('alarm', null), best: load('best', 0), best2: load('best2', 0), wall: null };
   const photos = [];
   const contacts = [['小安', '0900-000-123'], ['老家', '02-5550-0147'], ['阿哲', '0900-000-456'], ['美術社', '02-5550-0188'], ['語音信箱', '123']];
   const inbox = [
@@ -43,16 +43,24 @@ export function createOS(hw) {
   const rect = (x, y, w, h, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
   const grad = (y0, y1, ...cs) => { const g = c.createLinearGradient(0, y0, 0, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
 
+  function iris(t) { // 原創桌布：緩慢旋轉的半透明葉片
+    rect(0, 0, W, H, grad(0, H, t.b, t.a)); c.save(); c.translate(92, 112); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) {
+      c.save(); c.rotate(i * Math.PI * 2 / 9 + now * .00006); const g = c.createLinearGradient(0, 0, 120, 60); g.addColorStop(0, t.hi); g.addColorStop(.5, t.b); g.addColorStop(1, 'transparent');
+      c.globalAlpha = .1 + .06 * Math.sin(now * .0006 + i * 1.4); c.fillStyle = g; c.beginPath(); c.moveTo(16, 0); c.quadraticCurveTo(70, -60, 170, -10); c.quadraticCurveTo(80, 30, 16, 0); c.fill(); c.restore();
+    }
+    c.restore();
+  }
   function wallpaper() {
     if (st.wall) { c.drawImage(st.wall, 0, 0, W, H); return; }
-    const t = T(); rect(0, 0, W, H, t.a);
+    const t = T(); rect(0, 0, W, H, t.a); if (spec.wall === 'iris') return iris(t);
     c.save(); c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 5; i++) {
       const p = i * .55 + now * .00012, g = c.createLinearGradient(30 + i * 22, 0, 120 + i * 14, 0);
       g.addColorStop(0, 'transparent'); g.addColorStop(.5, i % 2 ? t.hi : t.b); g.addColorStop(1, 'transparent');
       c.globalAlpha = i % 2 ? .22 : .6; c.fillStyle = g; c.beginPath(); c.moveTo(60 + 30 * Math.sin(p), 0);
-      c.bezierCurveTo(170 + 20 * Math.sin(p * 1.3), 70, 40 + 40 * Math.cos(p), 140, 90 + 20 * Math.sin(p), 220);
-      c.lineTo(140 + 20 * Math.cos(p), 220); c.bezierCurveTo(100, 140, 200, 80, 130 + 20 * Math.cos(p), 0); c.fill();
+      c.bezierCurveTo(170 + 20 * Math.sin(p * 1.3), 70, 40 + 40 * Math.cos(p), 140, 90 + 20 * Math.sin(p), H);
+      c.lineTo(140 + 20 * Math.cos(p), H); c.bezierCurveTo(100, 140, 200, 80, 130 + 20 * Math.cos(p), 0); c.fill();
     }
     c.restore();
   }
@@ -67,8 +75,8 @@ export function createOS(hw) {
   }
   function softbar(s) {
     if (!s) return;
-    rect(0, 201, W, 19, 'rgba(0,0,0,.45)');
-    s[0] && txt(s[0], 5, 211, { bold: 1 }); s[1] && txt(s[1], 88, 211, { align: 'center', bold: 1 }); s[2] && txt(s[2], 171, 211, { align: 'right', bold: 1 });
+    const y = H - 9; rect(0, H - 19, W, 19, 'rgba(0,0,0,.45)');
+    s[0] && txt(s[0], 5, y, { bold: 1 }); s[1] && txt(s[1], 88, y, { align: 'center', bold: 1 }); s[2] && txt(s[2], 171, y, { align: 'right', bold: 1 });
   }
   function frame(title) {
     rect(0, 0, W, H, grad(0, H, T().b, T().a)); rect(0, 0, W, 18, 'rgba(0,0,0,.35)'); status();
@@ -107,24 +115,25 @@ export function createOS(hw) {
   function list(title, items, o = {}) {
     let i = 0, off = 0; const get = () => typeof items === 'function' ? items() : items;
     return {
+      callable: !!o.call,
       get soft() { return get().length ? [o.left || '選擇', '', o.right ? o.right[0] : ''] : ['', '', o.right ? o.right[0] : '']; },
       draw() {
         frame(title); const L = get(); i = Math.max(0, Math.min(i, L.length - 1));
         if (i < off) off = i; if (i > off + 6) off = i - 6;
         if (!L.length) txt(o.empty || '沒有項目', 88, 110, { align: 'center', color: 'rgba(255,255,255,.75)' });
         L.slice(off, off + 7).forEach((e, n) => {
-          const y = 41 + n * 22.5, on = n + off === i;
+          const y = 41 + n * RH, on = n + off === i;
           if (on) rect(2, y, 168, 21, grad(y, y + 21, T().hi, T().sel), 3);
           const v = typeof e.value === 'function' ? e.value() : e.value;
           txt(e.label, 8, y + 11, { bold: on, max: v ? 100 : 156 }); v && txt(v, 165, y + 11, { size: 10, align: 'right', max: 60 });
         });
-        if (L.length > 7) { rect(173, 41, 2, 156, 'rgba(255,255,255,.2)'); rect(173, 41 + 156 * off / L.length, 2, 156 * 7 / L.length, '#fff'); }
+        if (L.length > 7) { rect(173, 41, 2, RH * 7, 'rgba(255,255,255,.2)'); rect(173, 41 + RH * 7 * off / L.length, 2, RH * 49 / L.length, '#fff'); }
       },
       key(k) {
         const L = get(), n = L.length;
         if (k === 'up' && n) i = (i + n - 1) % n; else if (k === 'down' && n) i = (i + 1) % n;
         else if ((k === 'ok' || k === 's1') && n) L[i].go && L[i].go(i);
-        else if (k === 's2' && o.right) o.right[1](i); else if (k === 'c' && o.del && n) o.del(i);
+        else if (k === 'call' && o.call && n) o.call(i); else if (k === 's2' && o.right) o.right[1](i); else if (k === 'c' && o.del && n) o.del(i);
         else if (/[1-9]/.test(k) && L[k - 1]) { i = k - 1; L[i].go && L[i].go(i); }
       },
     };
@@ -143,18 +152,19 @@ export function createOS(hw) {
 
   // ---------- 待機與主選單 ----------
   const standby = {
-    soft: ['通話記錄', '', '功能表'],
+    soft: spec.a200 ? ['媒體', '功能表', '通話'] : ['通話記錄', '', '功能表'],
     draw() {
       wallpaper(); status(); const d = new Date();
       txt('Retro 電信', 88, 34, { size: 15, align: 'center', bold: 1 });
-      txt(hm(d), 170, 164, { size: 17, align: 'right' }); txt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, 170, 184, { size: 13, align: 'right' });
+      txt(hm(d), 170, 164 + dH, { size: 17, align: 'right' }); txt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, 170, 184 + dH, { size: 13, align: 'right' });
       if (locked) txt('鍵盤已鎖定', 88, 100, { align: 'center' });
     },
     key(k) {
-      if (/^[0-9*#]$/.test(k)) push(dialer(k)); else if (k === 's1') push(callLog()); else if (k === 's2' || k === 'ok') push(menu());
+      if (/^[0-9*#]$/.test(k)) push(dialer(k)); else if (k === 'ok') push(menu()); else if (k === 's1') push(spec.a200 ? media() : callLog()); else if (k === 's2') push(spec.a200 ? callLog() : menu());
       else if (k === 'up') push(calendar()); else if (k === 'down') push(phonebook()); else if (k === 'left') push(messages()); else if (k === 'right') push(player());
     },
   };
+  const media = () => list('媒體', [{ label: '相片', value: () => String(photos.length), go: () => push(gallery()) }, { label: '音樂', go: () => push(player()) }, { label: '收音機', go: () => push(radio()) }]);
   const NAMES = ['鈴聲下載', '網際網路', '娛樂', '相機', '訊息', '檔案管理', '通訊錄', '播放器', '收音機', '通話記錄', '管理工具', '設定'];
   function menu() {
     let i = 4; const open = n => push([ringtones, web, fun, camera, messages, gallery, phonebook, player, radio, callLog, tools, settings][n]());
@@ -163,7 +173,7 @@ export function createOS(hw) {
       draw() {
         rect(0, 0, W, H, grad(0, H, T().a, T().b, T().a)); rect(0, 0, W, 18, 'rgba(0,0,0,.35)'); status(); txt(NAMES[i], 88, 29, { size: 14, align: 'center', bold: 1 });
         for (let n = 0; n < 12; n++) {
-          const x = 32 + n % 3 * 56, y = 60 + (n / 3 | 0) * 39, on = n === i;
+          const x = 32 + n % 3 * 56, y = 60 + (n / 3 | 0) * (39 + dH / 4), on = n === i;
           if (on) { const g = c.createRadialGradient(x, y, 0, x, y, 28); g.addColorStop(0, T().hi); g.addColorStop(1, 'transparent'); c.globalAlpha = .6; rect(x - 28, y - 22, 56, 44, g); c.globalAlpha = 1; }
           icon(n, x, y, on);
         }
@@ -178,7 +188,7 @@ export function createOS(hw) {
   // ---------- 通話 ----------
   function dialer(n) {
     return {
-      soft: ['撥號', '', '儲存'],
+      typing: true, soft: ['撥號', '', '儲存'],
       draw() { frame('撥號'); const L = n.length > 11 ? [n.slice(0, -11).slice(-11), n.slice(-11)] : [n]; L.forEach((l, i) => txt(l, 168, 90 + i * 28, { size: 24, align: 'right' })); },
       key(k) {
         if (/^[0-9*#]$/.test(k)) { if (n.length < 22) n += k; } else if (k === 'c') { n = n.slice(0, -1); if (!n) pop(); }
@@ -206,16 +216,16 @@ export function createOS(hw) {
         txt(state === 'in' ? '來電' : state === 'out' ? '連線中…' : state === 'on' ? ms((now - answered) / 1000) : '通話結束', 88, 182, { align: 'center' });
       },
       key(k) {
-        if (state === 'in') { if (k === 's1' || k === 'ok') { A.stop(); state = 'on'; answered = now; } else if (k === 's2' || k === 'back' || k === 'c') hang(); else if (k[0] === 'v') A.stop(); }
+        if (state === 'in') { if (k === 's1' || k === 'ok' || k === 'call') { A.stop(); state = 'on'; answered = now; } else if (k === 's2' || k === 'back' || k === 'c') hang(); else if (k[0] === 'v') A.stop(); }
         else if (k === 'ok' || k === 's1' || k === 's2' || k === 'back') hang();
       }, modal: true,
     };
     push(self);
   }
-  const callLog = () => list('通話記錄', () => log.map(e => ({ label: e.who, value: e.dir + ' ' + e.t, go: () => call(e.num) })), { left: '撥號', empty: '還沒有通話', del: i => log.splice(i, 1) });
+  const callLog = () => list('通話記錄', () => log.map(e => ({ label: e.who, value: e.dir + ' ' + e.t, go: () => call(e.num) })), { left: '撥號', call: i => call(log[i].num), empty: '還沒有通話', del: i => log.splice(i, 1) });
   const phonebook = () => list('通訊錄', () => contacts.map(([a, b]) => ({
     label: a, go: () => push(list(a, [{ label: b, go: () => call(b) }, { label: '撥號', go: () => call(b) }, { label: '傳送訊息', go: () => push(compose(a)) }])),
-  })), { empty: '通訊錄是空的', del: i => { contacts.splice(i, 1); say('已刪除'); } });
+  })), { call: i => call(contacts[i][1]), empty: '通訊錄是空的', del: i => { contacts.splice(i, 1); say('已刪除'); } });
 
   // ---------- 訊息（多次按鍵輸入） ----------
   const MT = { 1: ".,?!'1", 2: 'abc2', 3: 'def3', 4: 'ghi4', 5: 'jkl5', 6: 'mno6', 7: 'pqrs7', 8: 'tuv8', 9: 'wxyz9', 0: '0+' };
@@ -251,11 +261,11 @@ export function createOS(hw) {
   let video, stream;
   const stopCam = () => { stream && stream.getTracks().forEach(t => t.stop()); stream = video = null; };
   function scene(g, t, z) {
-    g.save(); g.translate(88, 110); g.scale(z, z); g.translate(-88, -110);
-    let q = g.createLinearGradient(0, 0, 0, 150); q.addColorStop(0, '#3d6ea8'); q.addColorStop(.7, '#f0b98a'); q.addColorStop(1, '#ffe0a8'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    g.save(); g.scale(1, H / 220); g.translate(88, 110); g.scale(z, z); g.translate(-88, -110);
+    let q = g.createLinearGradient(0, 0, 0, 150); q.addColorStop(0, '#3d6ea8'); q.addColorStop(.7, '#f0b98a'); q.addColorStop(1, '#ffe0a8'); g.fillStyle = q; g.fillRect(0, 0, W, 220);
     g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(118, 112, 13, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 4; i++) { const x = (i * 63 + t * .006) % 260 - 50; g.beginPath(); g.ellipse(x, 34 + i * 17, 28, 4, 0, 0, 7); g.ellipse(x + 10, 31 + i * 17, 15, 5, 0, 0, 7); g.fill(); }
-    [['#7c7f9c', 128, 12, .035], ['#4d5a72', 145, 9, .05], ['#27384a', 162, 6, .08]].forEach(([k, y, a, f]) => { g.fillStyle = k; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, y + Math.sin(x * f + y) * a); g.lineTo(W, H); g.fill(); });
+    [['#7c7f9c', 128, 12, .035], ['#4d5a72', 145, 9, .05], ['#27384a', 162, 6, .08]].forEach(([k, y, a, f]) => { g.fillStyle = k; g.beginPath(); g.moveTo(0, 220); for (let x = 0; x <= W; x += 4) g.lineTo(x, y + Math.sin(x * f + y) * a); g.lineTo(W, 220); g.fill(); });
     g.fillStyle = '#54708a'; g.fillRect(0, 174, W, 46); g.fillStyle = 'rgba(255,226,170,.6)'; for (let i = 0; i < 9; i++) { const w = 8 + 10 * Math.abs(Math.sin(t * .002 + i * 2)); g.fillRect(118 - w / 2, 177 + i * 4.6, w, 1.4); }
     g.restore();
   }
@@ -272,7 +282,7 @@ export function createOS(hw) {
       draw() {
         view(c, z); const f = now - focus, r = f < 350 ? 26 - f / 35 : 16; c.strokeStyle = f > 350 && f < 1200 ? '#7dff7a' : '#fff'; c.lineWidth = 1.4;
         for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(88 + a * r, 104 + b * (r - 7)); c.lineTo(88 + a * r, 104 + b * r); c.lineTo(88 + a * (r - 7), 104 + b * r); c.stroke(); }
-        rect(0, 0, W, 17, 'rgba(0,0,0,.4)'); txt('2 MP', 5, 9, { size: 10 }); txt(z.toFixed(1) + 'x', 88, 9, { size: 10, align: 'center' }); txt('剩 ' + (124 - photos.length), 171, 9, { size: 10, align: 'right' });
+        rect(0, 0, W, 17, 'rgba(0,0,0,.4)'); txt(spec.mp + ' MP', 5, 9, { size: 10 }); txt(z.toFixed(1) + 'x', 88, 9, { size: 10, align: 'center' }); txt('剩 ' + (124 - photos.length), 171, 9, { size: 10, align: 'right' });
         if (now - shot < 160) rect(0, 0, W, H, '#000');
       },
       key(k) {
@@ -334,7 +344,7 @@ export function createOS(hw) {
   const web = () => page('網際網路', '歡迎來到口袋入口網\n\n今日天氣：多雲，適合拍照\n小提醒：滑開背面鏡頭蓋會直接啟動相機。\n\n連線方式：EDGE\n本頁為離線示範內容。');
 
   // ---------- 原創小遊戲：潛海拾光 ----------
-  const fun = () => list('娛樂', [{ label: '潛海拾光', value: () => '最佳 ' + st.best, go: () => push(game()) }]);
+  const fun = () => list('娛樂', [{ id: 'orbit', label: '雙軌流星', value: () => '最佳 ' + st.best2, go: () => push(orbit()) }, { id: 'dive', label: '潛海拾光', value: () => '最佳 ' + st.best, go: () => push(game()) }].filter(g => spec.games.includes(g.id)));
   function game() {
     let p, orbs, jelly, air, score, over, last, dx = 0, dy = 0; const R = (a, b) => a + Math.random() * (b - a), orb = () => ({ x: R(12, 164), y: R(80, 190) });
     const init = () => { p = { x: 88, y: 50, vx: 0, vy: 0, f: 1 }; orbs = [orb(), orb(), orb()]; jelly = [0, 1].map(() => ({ x: R(0, W), y: R(90, 180), v: R(12, 22), s: R(0, 6) })); air = 100; score = 0; over = false; last = now; dx = dy = 0; };
@@ -357,6 +367,33 @@ export function createOS(hw) {
         if (over) { rect(14, 78, 148, 64, 'rgba(0,0,0,.72)', 5); txt('氧氣用完了', 88, 98, { size: 15, align: 'center', bold: 1 }); txt(`收集 ${score}　最佳 ${st.best}`, 88, 122, { align: 'center' }); } else if (now - bootAt < 0 || (score === 0 && air > 70)) txt('收集光點，回水面換氣', 88, 24, { size: 10, align: 'center', color: '#3a2413' });
       },
       key(k) { if (over) { if (k === 's1' || k === 'ok') init(); return; } const d = { left: [-1, 0], 4: [-1, 0], right: [1, 0], 6: [1, 0], up: [0, -1], 2: [0, -1], down: [0, 1], 8: [0, 1], ok: [0, 0], 5: [0, 0] }[k]; if (d) [dx, dy] = d; },
+    };
+  }
+
+  // ---------- 原創小遊戲：雙軌流星 ----------
+  function orbit() {
+    let a, ring, r, score, over, last, rocks, star, hp, flash; const R0 = 34, R1 = 60, cy = 120, pos = (g, d) => [88 + Math.cos(g) * d, cy + Math.sin(g) * d];
+    const put = () => { star = { a: a + 1.4 + Math.random() * 3, n: Math.random() * 2 | 0 }; };
+    const init = () => { a = 0; ring = 1; r = R1; score = 0; hp = 3; over = false; last = now; rocks = []; flash = -1e4; put(); };
+    return {
+      enter: init, get soft() { return over ? ['再玩', '', ''] : ['', '換軌', '']; },
+      draw() {
+        const dt = Math.min(.05, (now - last) / 1000); last = now; const D = [R0, R1];
+        if (!over) {
+          a += dt * (1.5 + score * .025) * (ring ? 1 : 1.35); r += (D[ring] - r) * Math.min(1, dt * 14); const [x, y] = pos(a, r), [sx, sy] = pos(star.a, D[star.n]);
+          if (Math.hypot(x - sx, y - sy) < 9) { score++; A.tone(620 + score % 10 * 70, .09, { type: 'triangle' }); put(); if (score % 3 === 0 && rocks.length < 6) rocks.push({ a: a + 3.1, n: Math.random() * 2 | 0, v: -(.25 + Math.random() * .4) }); }
+          for (const k of rocks) { k.a += k.v * dt; const [u, v] = pos(k.a, D[k.n]); if (now - flash > 1200 && Math.hypot(x - u, y - v) < 9) { flash = now; A.tone(150, .3, { type: 'triangle' }); if (--hp <= 0) { over = true; if (score > st.best2) { st.best2 = score; save('best2', score); } } } }
+        }
+        rect(0, 0, W, H, grad(0, H, '#1b1038', '#3a1650', '#0b0a1e')); for (let i = 0; i < 40; i++) rect(i * 53 % W, i * 97 % H, 1, 1, `rgba(255,255,255,${.3 + .3 * Math.sin(now * .002 + i)})`);
+        c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.28)'; c.setLineDash([3, 4]); for (const d of D) { c.beginPath(); c.arc(88, cy, d, 0, 7); c.stroke(); } c.setLineDash([]);
+        const g = c.createRadialGradient(82, cy - 6, 2, 88, cy, 18); g.addColorStop(0, '#ffd9a0'); g.addColorStop(1, '#d2553f'); c.fillStyle = g; c.beginPath(); c.arc(88, cy, 17, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,220,180,.6)'; c.lineWidth = 2; c.beginPath(); c.ellipse(88, cy, 26, 6, -.35, .2, 2.95); c.stroke();
+        const [sx, sy] = pos(star.a, D[star.n]); c.fillStyle = '#8ff5d2'; c.save(); c.translate(sx, sy); c.rotate(now * .002); c.fillRect(-3.5, -3.5, 7, 7); c.rotate(.785); c.fillRect(-3.5, -3.5, 7, 7); c.restore();
+        for (const k of rocks) { const [u, v] = pos(k.a, D[k.n]); c.fillStyle = '#9c8fa8'; c.beginPath(); c.arc(u, v, 5, 0, 7); c.fill(); rect(u - 2, v - 2, 2, 2, '#6d6179', 1); }
+        for (let i = 8; i >= 0; i--) { const [x, y] = pos(a - i * .06, r); c.globalAlpha = i ? .5 - i * .055 : now - flash < 1200 && now % 200 < 100 ? .2 : 1; c.fillStyle = i ? '#ffb84d' : '#fff6d8'; c.beginPath(); c.arc(x, y, i ? 4 - i * .35 : 4.6, 0, 7); c.fill(); } c.globalAlpha = 1;
+        txt('星芒 ' + score, 6, 14, { bold: 1 }); for (let i = 0; i < hp; i++) { c.fillStyle = '#ffb84d'; c.beginPath(); c.arc(168 - i * 11, 14, 3.5, 0, 7); c.fill(); }
+        if (over) { rect(14, 88, 148, 64, 'rgba(0,0,0,.78)', 5); txt('流星燃盡', 88, 108, { size: 15, align: 'center', bold: 1 }); txt(`收集 ${score}　最佳 ${st.best2}`, 88, 132, { align: 'center' }); } else if (!score) txt('按中央鍵切換內外軌道', 88, 34, { size: 11, align: 'center' });
+      },
+      key(k) { if (over) { if (k === 's1' || k === 'ok') init(); } else if (k === 'ok' || k === '5') ring ^= 1; else if (k === 'up') ring = 1; else if (k === 'down') ring = 0; },
     };
   }
 
@@ -400,9 +437,11 @@ export function createOS(hw) {
     { label: '音量', value: () => A.vol.v + ' / 8', go: () => { A.vol.v = (A.vol.v + 1) % 9; A.tone(880, .1); } },
     { label: '還原桌布', go: () => { st.wall = null; say('已還原'); } },
     { label: '鎖定鍵盤', go: () => { home(); locked = true; } },
-    { label: '關於手機', go: () => push(page('關於手機', 'K550i 網頁重現\n\n螢幕 1.9 吋 176 x 220\n相機 200 萬畫素、自動對焦\n尺寸 102 x 46 x 14 mm\n重量 85 g\n\n愛好者作品，與原廠無關。')) },
+    { label: '關於手機', go: () => push(page('關於手機', spec.about)) },
   ]);
 
+  // C510 這類沒有返回鍵的機型：右軟鍵空著時就是「返回」
+  const softOf = s => { const a = s.soft; return !a || !spec.a200 || s === standby || s.modal ? a : [a[0], a[1], a[2] || '返回']; };
   function setPower(on) { while (stack.length) { const s = stack.pop(); s.leave && s.leave(); } stack = [standby]; A.stop(); setTorch(false); locked = false; toast = null; power = on ? 'boot' : 'off'; bootAt = lastKey = now; }
   setPower(true);
 
@@ -415,12 +454,19 @@ export function createOS(hw) {
     incoming() { if (power !== 'on' || stack.some(s => s.modal)) return; const e = contacts[Math.random() * Math.min(4, contacts.length) | 0] || ['', '0900-000-123']; lastKey = now; call(e[1], true); },
     key(k) {
       if (k === 'power') { A.click(); return setPower(power === 'off'); }
+      if (power === 'off' && k === 'end') return setPower(true);
       if (power !== 'on') return; const was = now - lastKey < 60000; lastKey = now;
       const s = top();
       if (locked && !s.modal) { if (k === '*') { hashAt = now; say('再按右軟鍵解鎖'); } else if (k === 's2' && now - hashAt < 3000) { locked = false; say('鍵盤已解鎖'); } else say('按 * 再按右軟鍵解鎖'); return; }
       if (/^[0-9*#]$/.test(k) && (s === standby || !s.cam)) A.dtmf(k); else A.click();
       if (!was && s === standby && k === 'c') return;
       if (k[0] === 'v' && !s.cam) { A.vol.v = Math.max(0, Math.min(8, A.vol.v + (k === 'v+' ? 1 : -1))); say('音量 ' + A.vol.v); if (!s.modal) return; }
+      if (k === 'end') return s.modal ? s.key('back') : home();
+      if (!s.modal && s !== standby && spec.a200) {
+        const own = s.soft && s.soft[2];
+        if ((k === 's2' && !own) || (k === 'c' && own && !s.typing)) return pop();
+      }
+      if (k === 'call' && !s.modal) return s.typing ? s.key('s1') : s.callable ? s.key(k) : push(callLog());
       if (!s.modal) {
         if (k === 'back') return pop();
         if (k === 'web') return s === standby ? push(web()) : home();
@@ -429,12 +475,16 @@ export function createOS(hw) {
       }
       s.key(k);
     },
-    longKey(k) { if (k === '*' && power === 'on' && top() !== standby ? false : k === '*' && power === 'on') return; if (k === 'c' && power === 'on' && top() === standby) { A.vol.v = A.vol.v ? 0 : 5; say(A.vol.v ? '聲音開啟' : '靜音'); } },
+    longKey(k) {
+      if (power !== 'on') return;
+      if (k === 'end') setPower(false);
+      else if (k === 'c' && top() === standby) { A.vol.v = A.vol.v ? 0 : 5; say(A.vol.v ? '聲音開啟' : '靜音'); }
+    },
     frame(ctx, t) {
       c = ctx; now = t;
       if (power === 'off') { rect(0, 0, W, H, '#000'); return; }
       if (power === 'boot') {
-        const p = (now - bootAt) / 2600; rect(0, 0, W, H, '#000'); const g = c.createRadialGradient(88, 104, 0, 88, 104, 20 + p * 130); g.addColorStop(0, T().hi); g.addColorStop(.4, T().b); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.sin(Math.min(1, p) * Math.PI); rect(0, 0, W, H, g); txt('K550i', 88, 104, { size: 30, align: 'center', bold: 1 }); c.globalAlpha = 1;
+        const p = (now - bootAt) / 2600; rect(0, 0, W, H, '#000'); const g = c.createRadialGradient(88, 104, 0, 88, 104, 20 + p * 130); g.addColorStop(0, T().hi); g.addColorStop(.4, T().b); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.sin(Math.min(1, p) * Math.PI); rect(0, 0, W, H, g); txt(spec.name, 88, 104, { size: 30, align: 'center', bold: 1 }); c.globalAlpha = 1;
         if (p >= 1) { power = 'on'; lastKey = now; } return;
       }
       const d = new Date();
@@ -442,7 +492,7 @@ export function createOS(hw) {
         const id = d.toDateString() + hm(d);
         if (alarmFired !== id && !stack.some(s => s.modal)) { alarmFired = id; lastKey = now; const s = { modal: true, soft: ['', '關閉鬧鐘', ''], enter: () => A.play(st.ring), leave: () => A.stop(), draw() { wallpaper(); status(); txt(hm(new Date()), 88, 100, { size: 44, align: 'center' }); txt('鬧鐘', 88, 136, { size: 14, align: 'center' }); }, key: () => remove(s) }; push(s); }
       }
-      top().draw(); softbar(top().soft);
+      top().draw(); softbar(softOf(top()));
       if (toast) { if (now > toast.until) toast = null; else { rect(12, 86, 152, 40, 'rgba(8,12,20,.88)', 5); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.stroke(); txt(toast.s, 88, 106, { align: 'center', max: 144 }); } }
       const idle = now - lastKey; if (idle > 30000 && !top().modal && !top().cam && A.playing() < 0) rect(0, 0, W, H, `rgba(0,0,0,${idle > 60000 ? .82 : .5})`);
     },

@@ -1,51 +1,22 @@
-// 單位：mm。機身 46 x 102 x 14，y 由上緣量起，比例取自實機照片。
+// K550i 機身。單位：mm，46 x 102 x 14，y 由上緣量起，比例取自實機照片。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createOS, W, H } from './os.js';
-import * as A from './audio.js';
+import { phone, phys, tex, conic, mesh, rr, ext, uv, decal, LOGO, key, addScreen, makeGlow, start } from './stage.js';
 
-const $ = s => document.querySelector(s), canvas = $('#gl');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { $('#err').style.display = 'grid'; throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 1500), phone = new THREE.Group(); scene.add(phone);
 const Y = mm => 51 - mm, ZF = 7;
-
-// ---------- 攝影棚環境光 ----------
-{
-  const s = new THREE.Scene(), add = (w, h, x, y, z, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i * 1.02), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.MeshBasicMaterial({ color: 0x23262a, side: 1 })));
-  add(30, 14, 0, 38, 8, 9); add(10, 46, -38, 6, 14, 6); add(8, 46, 40, 0, 6, 5); add(14, 30, -16, 26, 40, 2.2); add(40, 20, 0, -40, 10, .7); add(34, 16, 10, 20, -40, 4); add(8, 40, -34, 0, -22, 5);
-  add(26, 30, 14, 12, 44, .42); add(16, 44, -16, -4, 42, .26); add(60, 14, 0, -26, 40, .3);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(s, .015).texture;
-}
-const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-50, 90, 130); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 20, far: 320 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .05; scene.add(sun);
 
 // ---------- 材質 ----------
 const COLORS = {
-  black: { body: 0x07080c, back: 0x090a10, print: '#c9bfae', legend: 0xb9bec6, seam: 'rgba(150,155,165,.35)', key: 0xb9b6b0, rim: 0xb5aa98, rough: .16 },
-  white: { body: 0xe6e6e8, back: 0xdfdfe3, print: '#54565c', legend: 0x4b5058, seam: 'rgba(70,75,85,.38)', key: 0x8d8b88, rim: 0x74767c, rough: .3 },
-  plum: { body: 0x3a0719, back: 0x3f091d, print: '#d8bfc0', legend: 0xd2bcc2, seam: 'rgba(235,170,185,.3)', key: 0xb8b0b0, rim: 0xb59a98, rough: .18 },
+  black: { label: '黑色', swatch: '#0b0c10', body: 0x07080c, back: 0x090a10, print: '#c9bfae', legend: 0xb9bec6, seam: 'rgba(150,155,165,.35)', key: 0xb9b6b0, rim: 0xb5aa98, rough: .16 },
+  white: { label: '珍珠白', swatch: '#eeeef0', body: 0xe6e6e8, back: 0xdfdfe3, print: '#54565c', legend: 0x4b5058, seam: 'rgba(70,75,85,.38)', key: 0x8d8b88, rim: 0x74767c, rough: .3 },
+  plum: { label: '梅紅', swatch: '#4d0f26', body: 0x3a0719, back: 0x3f091d, print: '#d8bfc0', legend: 0xd2bcc2, seam: 'rgba(235,170,185,.3)', key: 0xb8b0b0, rim: 0xb59a98, rough: .18 },
 };
-const phys = o => new THREE.MeshPhysicalMaterial(o);
 const mBody = phys({ clearcoat: 1, clearcoatRoughness: .04 }), mBack = phys({ clearcoat: 1, clearcoatRoughness: .1, side: 2 });
 const mStrip = phys({ color: 0xc4c3c0, metalness: .9, roughness: .32 }), mKey = phys({ metalness: .9, roughness: .36 }), mRim = phys({ metalness: .9, roughness: .25 });
 const mChrome = phys({ color: 0xd9dadc, metalness: 1, roughness: .13 }), mDark = phys({ color: 0x050506, roughness: .35 }), mBand = phys({ color: 0xbdbdbe, metalness: .85, roughness: .38, side: 2 });
 const mGold = phys({ color: 0xd2a04a, metalness: 1, roughness: .3 });
 
-function tex(w, h, k, draw) { const e = document.createElement('canvas'); e.width = w * k; e.height = h * k; const g = e.getContext('2d'); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const redraw = (...a) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, e.width, e.height); g.setTransform(k, 0, 0, k, 0, 0); draw(g, ...a); t.needsUpdate = true; }; redraw(); return Object.assign(t, { redraw }); }
-const conic = (base, amp) => tex(256, 256, 2, g => { const q = g.createConicGradient(.4, 128, 128); for (let i = 0; i <= 48; i++) { const v = base + amp * (Math.cos(i / 48 * Math.PI * 4) * .7 + Math.cos(i / 48 * Math.PI * 10) * .3) | 0; q.addColorStop(i / 48, `rgb(${v},${v},${v + 3})`); } g.fillStyle = q; g.fillRect(0, 0, 256, 256); g.lineWidth = .5; for (let r = 2; r < 180; r += 1.3) { g.strokeStyle = `rgba(${r * 7 % 2 > 1 ? 255 : 0},${r * 7 % 2 > 1 ? 255 : 0},${r * 7 % 2 > 1 ? 255 : 0},.06)`; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } });
 const mNav = phys({ map: conic(205, 48), metalness: .85, roughness: .3 }), mCover = phys({ map: conic(200, 55), metalness: .85, roughness: .28, side: 2 });
-
-// ---------- 幾何工具 ----------
-const mesh = (g, m, x = 0, y = 0, z = 0, p = phone) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-function rr(w, h, r, P = THREE.Shape) { const s = new P(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s; }
-const ext = (s, d, b = 0, seg = 4) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: seg, curveSegments: 32 });
-const uv = (g, cx, cy, s) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) - cx) / s + .5, (p.getY(i) - cy) / s + .5); return g; };
-const decal = (t, w, h, z, m = {}) => { const o = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, ...m }), 0, 0, z); o.castShadow = o.receiveShadow = false; return o; };
 
 // ---------- 機身 ----------
 mesh(ext(rr(46, 102, 7), 2.4, 2, 10), mBody, 0, 0, 2.6);
@@ -53,7 +24,6 @@ mesh(ext(rr(46, 102, 7), 1.6, 2.4, 10), mBack, 0, 0, -4.6);
 mesh(ext(rr(46.3, 102.3, 7.1), 1, .3), mStrip, 0, 0, -.5);
 
 // ---------- 正面印刷 ----------
-const LOGO = '"Eurostile","Avenir Next","Century Gothic","Segoe UI",sans-serif';
 const face = tex(46, 102, 32, (g, C = COLORS.black) => {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.print; g.font = `500 2.45px ${LOGO}`; g.fillText('Sony Ericsson', 23, 7);
   g.font = `500 3.3px ${LOGO}`; g.fillText('Cyber-shot', 23, 94.6);
@@ -71,14 +41,9 @@ mesh(ext(rr(24, 2, 1), .1, .05), mBody, 0, Y(4), ZF - .05); mesh(ext(rr(15, 1.1,
 const SW = 31, SH = 38.75, SY = Y(29.8);
 { const s = rr(34, 41.6, 1.5); s.holes.push(rr(32.6, 40.2, .9, THREE.Path)); mesh(ext(s, .18, .1), mRim, 0, SY, ZF - .02); }
 mesh(new THREE.PlaneGeometry(32.8, 40.4), new THREE.MeshBasicMaterial({ color: 0x020203 }), 0, SY, ZF + .03);
-const K = 4, lcd = document.createElement('canvas'); lcd.width = W * K; lcd.height = H * K; const lg = lcd.getContext('2d');
-const lt = new THREE.CanvasTexture(lcd); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 16;
-const screen = mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: lt, toneMapped: false }), 0, SY, ZF + .05); screen.receiveShadow = false;
-{ const o = mesh(new THREE.PlaneGeometry(32.6, 40.2), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, SY, ZF + .12); o.castShadow = o.receiveShadow = false; }
+const lcd = addScreen(SW, SH, SY, ZF + .05, 220);
 
 // ---------- 按鍵 ----------
-const hits = [], movers = {};
-const key = (o, id, group) => { o.userData.key = id; o.userData.mover = group || o; hits.push(o); return o; };
 const mBlue = new THREE.MeshBasicMaterial({ color: 0x1a34ff, toneMapped: false });
 const nav = new THREE.Group(); nav.position.set(0, Y(60.5), ZF); phone.add(nav);
 mesh(new THREE.CircleGeometry(7.7, 64), mDark, 0, Y(60.5), ZF + .03);
@@ -148,7 +113,7 @@ mesh(new THREE.ShapeGeometry(clipD(2.6, 15.5, -9.7, 18.1, 9.3)), mDark, 0, CY, Z
 { const s = new THREE.Shape(); s.moveTo(-1.6, 7.6); s.quadraticCurveTo(-5.6, 0, -1.6, -7.6); s.quadraticCurveTo(3.4, 0, -1.6, 7.6); mesh(new THREE.ShapeGeometry(s, 32), phys({ color: 0x4a4f57, metalness: .5, roughness: .25 }), -15.1, CY, ZF + .17, back); }
 const mLed = new THREE.MeshStandardMaterial({ color: 0xd8d060, emissive: 0xffffff, emissiveIntensity: 0, roughness: .3 });
 for (const s of [1, -1]) { mesh(new THREE.CylinderGeometry(1.75, 1.75, .12, 40).rotateX(Math.PI / 2), mChrome, -15.2, CY + s * 2.7, ZF + .2, back); mesh(new THREE.SphereGeometry(1.25, 24, 12), mLed, -15.2, CY + s * 2.7, ZF + .15, back).scale.z = .35; }
-const glow = (() => { const t = tex(64, 64, 2, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.2, 'rgba(235,244,255,.6)'); q.addColorStop(1, 'rgba(220,235,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); s.position.set(-15.2, CY, ZF + 3); s.scale.set(48, 48, 1); s.visible = false; back.add(s); return s; })();
+const glow = makeGlow(back, -15.2, CY, ZF + 3);
 // 鏡頭
 const LX = -5.9; mesh(new THREE.TorusGeometry(2.9, .3, 16, 48), mChrome, LX, CY, ZF + .2, back); mesh(new THREE.CircleGeometry(2.8, 48), mDark, LX, CY, ZF + .17, back);
 mesh(new THREE.TorusGeometry(1.8, .16, 12, 48), mRim, LX, CY, ZF + .19, back); mesh(new THREE.SphereGeometry(1.7, 32, 16), phys({ color: 0x0b0d2c, roughness: .02, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.8 }), LX, CY, ZF + .1, back).scale.z = .22;
@@ -178,86 +143,18 @@ mesh(new THREE.TorusGeometry(2.45, .35, 16, 48), mChrome, 12.6, Y(76.4), ZF + .0
   key(mesh(new RoundedBoxGeometry(7, .9, 2.2, 4, .4), mStrip, 9, 51.2, -.2), 'power');
 }
 
-// ---------- 背景柔影 ----------
-const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(15,20,26,.75)'; g.beginPath(); g.roundRect(36, 40, 56, 112, 12); g.fill(); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(105, 175), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); o.position.set(5, -9, -70); o.renderOrder = -1; scene.add(o); return o; })();
-
-// ---------- 狀態與系統 ----------
-let coverT = 0, coverV = 0;
-const os = createOS({ cover: v => setCover(v), light: v => { mLed.emissiveIntensity = v ? 6 : 0; glow.visible = v; } });
-function setCover(v) { if (!!coverT === !!v) return; coverT = v ? 1 : 0; A.slide(); }
-const toggleCover = () => { const v = !coverT; setCover(v); v ? os.coverOpened() : os.coverClosed(); };
-function setColor(n) {
-  const C = COLORS[n] || COLORS.black; mBody.color.set(C.body); mBack.color.set(C.back); mBody.roughness = C.rough; mBack.roughness = C.rough + .1; mKey.color.set(C.key); mRim.color.set(C.rim);
-  face.redraw(C); embL.redraw(C); seL.redraw(C); legM.userData.off = C.legend; try { localStorage.setItem('k550i.color', n); } catch { /* 忽略 */ }
-  document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === n));
-}
-let saved; try { saved = localStorage.getItem('k550i.color'); } catch { /* 忽略 */ }
-setColor(COLORS[saved] ? saved : 'black');
-
-// ---------- 視角 ----------
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const VIEWS = { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12] };
-let ry = calm ? -.2 : -2.4, rx = .05, ty = VIEWS.front[0], tx = .05, zoom = 1, tz = 1;
-const setView = v => { const [a, b] = VIEWS[v]; ty = a + Math.round((ry - a) / (2 * Math.PI)) * 2 * Math.PI; tx = b; };
-
-// ---------- 輸入 ----------
-const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-function pick(e) {
-  ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, cam);
-  // 只接受最靠近鏡頭的實體面，避免隔著機身按到另一側；印刷貼圖與發光條（MeshBasic）不擋點擊
-  const h = ray.intersectObject(phone, true).find(i => i.object.isMesh && (i.object.userData.key || !i.object.material.isMeshBasicMaterial)); if (!h || !h.object.userData.key) return null;
-  const o = h.object, p = o.worldToLocal(h.point.clone()); let id = o.userData.key;
-  if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'softL') id = p.y > 0 ? 's1' : 'back'; else if (id === 'softR') id = p.y > 0 ? 's2' : 'c'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-';
-  return { id, m: o.userData.mover };
-}
-const KEYOBJ = {}; for (const o of hits) KEYOBJ[o.userData.key] = o.userData.mover;
-const objFor = id => KEYOBJ[{ s1: 'softL', back: 'softL', s2: 'softR', c: 'softR', up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id];
-let long;
-function press(id, m = objFor(id)) {
-  if (id === 'cover') return toggleCover();
-  if (m && m !== cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); clearTimeout(long); long = setTimeout(() => os.longKey(id), 900);
-}
-const release = () => { clearTimeout(long); for (const o of hits) o.userData.mover.userData.p = 0; };
-const pts = new Map(); let drag = false, pinch = 0;
-canvas.addEventListener('pointerdown', e => {
-  canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); release(); return; }
-  const h = pick(e); if (h) press(h.id, h.m); else drag = true;
+start({
+  spec: {
+    id: 'k550i', name: 'K550i', h: 220, mp: 2, games: ['dive'], wall: 'ribbon',
+    about: 'K550i 網頁重現\n\n螢幕 1.9 吋 176 x 220\n相機 200 萬畫素、自動對焦\n尺寸 102 x 46 x 14 mm\n重量 85 g\n\n愛好者作品，與原廠無關。',
+  },
+  colors: COLORS, half: 51, lcd, led: mLed, glow, cover, moveCover: v => { cover.position.x = v * 7.3; },
+  split: { softL: ['s1', 'back'], softR: ['s2', 'c'] }, keymap: { Escape: 'back' },
+  paint(C) {
+    mBody.color.set(C.body); mBack.color.set(C.back); mBody.roughness = C.rough; mBack.roughness = C.rough + .1; mKey.color.set(C.key); mRim.color.set(C.rim);
+    face.redraw(C); embL.redraw(C); seL.redraw(C);
+  },
+  light(lit, C) {
+    mBlue.color.set(lit ? 0x2a4bff : 0x20263a); legM.material.color.set(lit ? (C === COLORS.white ? 0x1a35f0 : 0x7f9dff) : C.legend); keyM.material.color.set(lit ? 0x1430e8 : 0x3b3d44);
+  },
 });
-canvas.addEventListener('pointermove', e => {
-  const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; return; }
-  const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) setZoom(tz * d / pinch); pinch = d; return; }
-  if (drag) { ty += dx * .009; tx = Math.max(-1, Math.min(1, tx + dy * .007)); canvas.style.cursor = 'grabbing'; }
-});
-const up = e => { pts.delete(e.pointerId); drag = false; pinch = 0; release(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-const setZoom = v => { tz = Math.max(.7, Math.min(2.6, v)); };
-canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(tz * Math.exp(-e.deltaY * .0012)); }, { passive: false });
-const MAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'c', q: 's1', w: 's2', '+': 'v+', '=': 'v+', '-': 'v-', ' ': 'cam', l: 'cover' };
-addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
-  const k = MAP[e.key] || MAP[e.key.toLowerCase()] || (/^[0-9*#]$/.test(e.key) ? e.key : null); if (!k) return; e.preventDefault(); if (e.repeat && !/up|down|left|right|^c$/.test(k)) return; press(k);
-});
-addEventListener('keyup', release); addEventListener('blur', release);
-document.querySelectorAll('#colors button').forEach(b => b.onclick = () => setColor(b.dataset.c));
-document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
-$('#cover').onclick = () => { setView('back'); toggleCover(); }; $('#ring').onclick = () => { setView('front'); os.incoming(); };
-
-// ---------- 迴圈 ----------
-function resize() {
-  const w = innerWidth, h = innerHeight, m = w <= 900; renderer.setSize(w, h, false); cam.aspect = w / h;
-  if (m) cam.setViewOffset(w, h, 0, 65, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix();
-}
-addEventListener('resize', resize); resize();
-let prev = 0;
-renderer.setAnimationLoop(t => {
-  const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
-  ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
-  const fit = innerWidth <= 900 ? 1.32 : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max(51 * fit / half, 26 * 1.15 / half / cam.aspect) / zoom + 7;
-  shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
-  coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cover.position.x = coverV * 7.3;
-  for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cover) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id === 'vol') o.position.x -= u.v * .35; else if (id === 'power') o.position.y -= u.v * .3; else o.position.z -= u.v * .28; if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
-  const lit = os.lit(), blue = lit ? 0x2a4bff : 0x20263a; mBlue.color.set(blue); legM.material.color.set(lit ? (legM.userData.off === COLORS.white.legend ? 0x1a35f0 : 0x7f9dff) : legM.userData.off); keyM.material.color.set(lit ? 0x1430e8 : 0x3b3d44);
-  lg.setTransform(K, 0, 0, K, 0, 0); os.frame(lg, t); lt.needsUpdate = true; renderer.render(scene, cam);
-});
-window.__k550i = { os, press, release, setView, setColor };

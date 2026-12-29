@@ -1,0 +1,142 @@
+// 共用舞台：渲染器、棚燈、幾何工具、輸入與主迴圈。單位 mm。
+import * as THREE from 'three';
+import { createOS, W } from './os.js';
+import * as A from './audio.js';
+
+const $ = s => document.querySelector(s), canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { $('#err').style.display = 'grid'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+export const phone = new THREE.Group();
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 1500); scene.add(phone);
+
+// ---------- 攝影棚環境光 ----------
+{
+  const s = new THREE.Scene(), add = (w, h, x, y, z, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i * 1.02), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.MeshBasicMaterial({ color: 0x23262a, side: 1 })));
+  add(30, 14, 0, 38, 8, 9); add(10, 46, -38, 6, 14, 6); add(8, 46, 40, 0, 6, 5); add(14, 30, -16, 26, 40, 2.2); add(40, 20, 0, -40, 10, .7); add(34, 16, 10, 20, -40, 4); add(8, 40, -34, 0, -22, 5);
+  add(26, 30, 14, 12, 44, .42); add(16, 44, -16, -4, 42, .26); add(60, 14, 0, -26, 40, .3);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(s, .015).texture;
+}
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-50, 90, 130); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 20, far: 320 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .05; scene.add(sun);
+
+export const phys = o => new THREE.MeshPhysicalMaterial(o);
+export function tex(w, h, k, draw) { const e = document.createElement('canvas'); e.width = w * k; e.height = h * k; const g = e.getContext('2d'); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const redraw = (...a) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, e.width, e.height); g.setTransform(k, 0, 0, k, 0, 0); draw(g, ...a); t.needsUpdate = true; }; redraw(); return Object.assign(t, { redraw }); }
+export const conic = (base, amp) => tex(256, 256, 2, g => { const q = g.createConicGradient(.4, 128, 128); for (let i = 0; i <= 48; i++) { const v = base + amp * (Math.cos(i / 48 * Math.PI * 4) * .7 + Math.cos(i / 48 * Math.PI * 10) * .3) | 0; q.addColorStop(i / 48, `rgb(${v},${v},${v + 3})`); } g.fillStyle = q; g.fillRect(0, 0, 256, 256); g.lineWidth = .5; for (let r = 2; r < 180; r += 1.3) { g.strokeStyle = `rgba(${r * 7 % 2 > 1 ? 255 : 0},${r * 7 % 2 > 1 ? 255 : 0},${r * 7 % 2 > 1 ? 255 : 0},.06)`; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } });
+export const LOGO = '"Eurostile","Avenir Next","Century Gothic","Segoe UI",sans-serif';
+
+// ---------- 幾何工具 ----------
+export const mesh = (g, m, x = 0, y = 0, z = 0, p = phone) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+export function rr(w, h, r, P = THREE.Shape) { const s = new P(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s; }
+export const ext = (s, d, b = 0, seg = 4) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: seg, curveSegments: 32 });
+export const uv = (g, cx, cy, s) => { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) - cx) / s + .5, (p.getY(i) - cy) / s + .5); return g; };
+export const decal = (t, w, h, z, m = {}) => { const o = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, ...m }), 0, 0, z); o.castShadow = o.receiveShadow = false; return o; };
+
+// ---------- 螢幕與光暈 ----------
+const K = 4;
+export function addScreen(w, h, y, z, H, gw = w + 1.6, gh = h + 1.45) { // 點亮的面板 + 只疊加反射的玻璃
+  const el = document.createElement('canvas'); el.width = W * K; el.height = H * K;
+  const t = new THREE.CanvasTexture(el); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
+  mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, y, z).receiveShadow = false;
+  const o = mesh(new THREE.PlaneGeometry(gw, gh), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, y, z + .07); o.castShadow = o.receiveShadow = false;
+  return { g: el.getContext('2d'), t, H };
+}
+export function makeGlow(parent, x, y, z) {
+  const t = tex(64, 64, 2, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.2, 'rgba(235,244,255,.6)'); q.addColorStop(1, 'rgba(220,235,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); s.position.set(x, y, z); s.scale.set(48, 48, 1); s.visible = false; parent.add(s); return s;
+}
+
+// ---------- 可按的零件 ----------
+export const hits = [];
+export const key = (o, id, group) => { o.userData.key = id; o.userData.mover = group || o; hits.push(o); return o; };
+
+// ---------- 背景柔影 ----------
+const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(15,20,26,.75)'; g.beginPath(); g.roundRect(36, 40, 56, 112, 12); g.fill(); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(105, 175), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); o.position.set(5, -9, -70); o.renderOrder = -1; scene.add(o); return o; })();
+
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, moveCover(0..1), half(機身半高), split, keymap, travel */
+export function start(cfg) {
+  // ---------- 狀態與系統 ----------
+  let coverT = 0, coverV = 0;
+  const os = createOS(cfg.spec, { cover: v => setCover(v), light: v => { cfg.led.emissiveIntensity = v ? 6 : 0; cfg.glow.visible = v; } });
+  function setCover(v) { if (!!coverT === !!v) return; coverT = v ? 1 : 0; A.slide(); }
+  const toggleCover = () => { const v = !coverT; setCover(v); v ? os.coverOpened() : os.coverClosed(); };
+  const KEY = cfg.spec.id + '.body', box = $('#colors');
+  for (const [n, C] of Object.entries(cfg.colors)) { const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = n; b.style.background = C.swatch; b.setAttribute('aria-label', C.label); b.onclick = () => { setColor(n); try { localStorage.setItem(KEY, n); } catch { /* 忽略 */ } }; box.append(b); }
+  let C;
+  function setColor(n) {
+    C = cfg.colors[n]; cfg.paint(C); // 只有使用者自己選色才記住，預設色為 colors 的第一個
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === n));
+  }
+  let saved; try { saved = localStorage.getItem(KEY); } catch { /* 忽略 */ }
+  setColor(cfg.colors[saved] ? saved : Object.keys(cfg.colors)[0]);
+
+  // ---------- 視角 ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const VIEWS = { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12] };
+  let ry = calm ? -.2 : -2.4, rx = .05, ty = VIEWS.front[0], tx = .05, zoom = 1, tz = 1;
+  const setView = v => { const [a, b] = VIEWS[v]; ty = a + Math.round((ry - a) / (2 * Math.PI)) * 2 * Math.PI; tx = b; };
+
+  // ---------- 輸入 ----------
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  function pick(e) {
+    ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, cam);
+    // 只接受最靠近鏡頭的實體面，避免隔著機身按到另一側；印刷貼圖與發光條（MeshBasic）不擋點擊
+    const h = ray.intersectObject(phone, true).find(i => i.object.isMesh && (i.object.userData.key || !i.object.material.isMeshBasicMaterial)); if (!h || !h.object.userData.key) return null;
+    const o = h.object, p = o.worldToLocal(h.point.clone()); let id = o.userData.key;
+    if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-'; else if (cfg.split && cfg.split[id]) id = cfg.split[id][p.y > 0 ? 0 : 1];
+    return { id, m: o.userData.mover };
+  }
+  const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m;
+  const KEYOBJ = {}; for (const o of hits) KEYOBJ[o.userData.key] = o.userData.mover;
+  const objFor = id => KEYOBJ[{ ...alias, up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id];
+  let long;
+  function press(id, m = objFor(id)) {
+    if (id === 'cover') return toggleCover();
+    if (m && m !== cfg.cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); clearTimeout(long); long = setTimeout(() => os.longKey(id), 900);
+  }
+  const release = () => { clearTimeout(long); for (const o of hits) o.userData.mover.userData.p = 0; };
+  const pts = new Map(); let drag = false, pinch = 0;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); release(); return; }
+    const h = pick(e); if (h) press(h.id, h.m); else drag = true;
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; return; }
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) setZoom(tz * d / pinch); pinch = d; return; }
+    if (drag) { ty += dx * .009; tx = Math.max(-1, Math.min(1, tx + dy * .007)); canvas.style.cursor = 'grabbing'; }
+  });
+  const up = e => { pts.delete(e.pointerId); drag = false; pinch = 0; release(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  const setZoom = v => { tz = Math.max(.7, Math.min(2.6, v)); };
+  canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(tz * Math.exp(-e.deltaY * .0012)); }, { passive: false });
+  const MAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Backspace: 'c', q: 's1', w: 's2', '+': 'v+', '=': 'v+', '-': 'v-', ' ': 'cam', l: 'cover', ...cfg.keymap };
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+    const k = MAP[e.key] || MAP[e.key.toLowerCase()] || (/^[0-9*#]$/.test(e.key) ? e.key : null); if (!k) return; e.preventDefault(); if (e.repeat && !/up|down|left|right|^c$/.test(k)) return; press(k);
+  });
+  addEventListener('keyup', release); addEventListener('blur', release);
+  document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
+  $('#cover').onclick = () => { setView('back'); toggleCover(); }; $('#ring').onclick = () => { setView('front'); os.incoming(); };
+
+  // ---------- 迴圈 ----------
+  function resize() {
+    const w = innerWidth, h = innerHeight, m = w <= 900; renderer.setSize(w, h, false); cam.aspect = w / h;
+    if (m) cam.setViewOffset(w, h, 0, 65, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize();
+  let prev = 0;
+  renderer.setAnimationLoop(t => {
+    const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
+    ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
+    const fit = innerWidth <= 900 ? 1.32 : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max(cfg.half * fit / half, 26 * 1.15 / half / cam.aspect) / zoom + 7;
+    shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
+    coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover(coverV);
+    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id === 'vol') o.position.x -= u.v * .35; else if (id === 'power') o.position.y -= u.v * .3; else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
+    cfg.light(os.lit(), C);
+    cfg.lcd.g.setTransform(K, 0, 0, K, 0, 0); os.frame(cfg.lcd.g, t); cfg.lcd.t.needsUpdate = true; renderer.render(scene, cam);
+  });
+  window.__phone = { os, press, release, setView, setColor };
+}
