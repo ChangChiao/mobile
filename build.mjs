@@ -19,13 +19,14 @@ const MODELS = {
   iphone12pro: { name: 'iPhone 12 Pro', dock: '磁吸充電', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
   iphone15pro: { name: 'iPhone 15 Pro', dock: '磁吸充電', keys: touchKeys(row('A', '動作按鈕，按住'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
   t900: { name: 'DSC-T900', kind: '相機', ring: '按快門', cover: '鏡頭蓋', keys: row('點螢幕', '對焦、操作選單') + row('滑螢幕', '移動取景') + row('拖曳機身', '轉動相機') + row('滾輪', '縮放') + row('空白鍵', '快門') + row('+ / −', '變焦，可按住') + row('R', '播放鍵') + row('M', '相片、動畫切換') + row('← →', '上、下一張相片') + row('H', 'HOME') + row('Esc', '返回') + row('L', '鏡頭滑蓋') + row('P', '電源鍵') },
+  d5100: { name: 'D5100', kind: '相機', ring: '按快門', cover: '側翻螢幕', dock: '拆下鏡頭', top: true, keys: row('E', '看觀景窗') + row('V', '即時取景') + row('空白鍵', '快門') + row('+ / −', '變焦，可按住') + row('[ ]', '模式轉盤') + row(', .', '指令盤') + row('X', '曝光補償') + row('I', '更改設定') + row('方向鍵', '移動、選擇') + row('Enter', 'OK') + row('R / M', '播放、選單') + row('Z / T', '放大、刪除') + row('F / B', '閃光燈、錄影') + row('L / P', '翻螢幕、電源') },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
   const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}>${v.name}</a>`).join('');
-  const page = html.replaceAll('{{NAME}}', m.name).replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
+  const page = html.replaceAll('{{NAME}}', m.name).replace('{{TOP}}', m.top ? '<button data-v="top">頂面</button>' : '').replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
   writeFileSync(`${id}.html`, page);
   console.log(`${id}.html`, (page.length / 1024).toFixed(0) + ' KB');
 }));

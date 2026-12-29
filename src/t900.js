@@ -78,7 +78,7 @@ const under = tex(97, 9, 28, (g, C = COLORS.silver) => { const X = x => x + 48.5
 
 let os; start({
   spec: { id: 't900', name: 'DSC-T900', about: 'DSC-T900 網頁重現（愛好者作品，與原廠無關）\n97.9 x 57.8 x 16.3 mm，147 g（含電池、記憶卡）\n3.5 吋觸控螢幕，1210 萬畫素\n4 倍光學變焦，35-140 mm，F3.5-4.6\n系統畫面與港邊小鎮為原創設計。\n相片只留在這個分頁，關掉就會消失；\n要保留請在播放畫面按「存檔」。' },
-  createOS: (s, h) => os = createCam(s, h), touch: { w: SW, h: SH, W: CW, H: CH }, colors: COLORS, half: 33, wide: 49, lcd, led: mLed, glow, cover, coverView: 'front', ringView: null, shade: [1.85, .62],
+  createOS: (s, h) => os = createCam(s, h), touch: { w: SW, h: SH, W: CW, H: CH }, colors: COLORS, half: 33, wide: 49, lcd, led: mLed, glow, cover, coverView: 'front', ringView: null, shade: [1.85, .62], splitX: { zoom: ['v+', 'v-'] },
   moveCover: v => { cover.position.y = Y(CLOSED + (OPEN - CLOSED) * v); }, keymap: { ' ': 'shutter', Escape: 'back', h: 'home', p: 'power', r: 'play', m: 'mode' },
   paint(C) { for (const t of [tBody, tCover, word, face, mark, under]) t.redraw(C); mBody.metalness = C.metal; mCover.metalness = C.metal; },
   light(on) { mDot.emissiveIntensity = on ? 2.4 : 0; mLamp.emissiveIntensity = os.lamp ? 5 : 0; lip.rotation.y += ((os.movie ? .5 : 0) - lip.rotation.y) * .25; },

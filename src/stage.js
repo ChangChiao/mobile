@@ -73,8 +73,9 @@ export const key = (o, id, group) => { o.userData.key = id; o.userData.mover = g
 // ---------- 背景柔影 ----------
 const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(15,20,26,.75)'; g.beginPath(); g.roundRect(36, 40, 56, 112, 12); g.fill(); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(105, 175), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); o.position.set(5, -9, -70); o.renderOrder = -1; scene.add(o); return o; })();
 
-/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、shade([x, y] 背景柔影比例，橫式機身用) */
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、dockView 省略時轉到正面 */
 export function start(cfg) {
+  if (cfg.fov) { cam.fov = cfg.fov; cam.far = 5000; }
   // ---------- 狀態與系統 ----------
   let coverT = 0, coverV = 0;
   const os = (cfg.createOS || createOS)(cfg.spec, { cover: v => { if (!cfg.slider) setCover(v); }, light: v => { if (!cfg.led) return; cfg.led.emissiveIntensity = v ? 6 : 0; cfg.glow.visible = v; } });
@@ -92,7 +93,7 @@ export function start(cfg) {
 
   // ---------- 視角 ----------
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const VIEWS = { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12] };
+  const VIEWS = { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12], top: [Math.PI - .3, .98] };
   let ry = calm ? -.2 : -2.4, rx = .05, ty = VIEWS.front[0], tx = .05, zoom = 1, tz = 1;
   const setView = v => { const [a, b] = VIEWS[v]; ty = a + Math.round((ry - a) / (2 * Math.PI)) * 2 * Math.PI; tx = b; };
 
@@ -103,10 +104,10 @@ export function start(cfg) {
     // 只接受最靠近鏡頭的實體面，避免隔著機身按到另一側；印刷貼圖與發光條（MeshBasic）不擋點擊
     const h = ray.intersectObject(phone, true).find(i => i.object.isMesh && (i.object.userData.key || !i.object.material.isMeshBasicMaterial)); if (!h || !h.object.userData.key) return null;
     const o = h.object, p = o.worldToLocal(h.point.clone()); let id = o.userData.key;
-    if (id === 'zoom') id = p.x < 0 ? 'v+' : 'v-'; else if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-'; else if (cfg.split && cfg.split[id]) id = cfg.split[id][p.y > 0 ? 0 : 1];
+    if (cfg.splitX && cfg.splitX[id]) id = cfg.splitX[id][p.x < 0 ? 0 : 1]; else if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-'; else if (cfg.split && cfg.split[id]) id = cfg.split[id][p.y > 0 ? 0 : 1];
     return { id, m: o.userData.mover, p };
   }
-  const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m;
+  const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m; if (cfg.deep) { shadow.position.set(6, -34, -cfg.deep); Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 110, bottom: -110, far: 420 }); }
   const KEYOBJ = {}; for (const o of hits) KEYOBJ[o.userData.key] = o.userData.mover;
   const objFor = id => KEYOBJ[{ ...alias, up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id] || KEYOBJ[id]; // 音量鍵分成兩顆的機型直接用 v+、v-
   let long;
@@ -160,7 +161,7 @@ export function start(cfg) {
   renderer.setAnimationLoop(t => {
     const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
     ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
-    const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
+    const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0) + coverV * (cfg.widen || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
     shadow.scale.y = (cfg.shade ? cfg.shade[1] : 1) + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = (.35 + .65 * Math.abs(Math.cos(ry))) * (cfg.shade ? cfg.shade[0] : 1);
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV); if (cfg.moveDock) { dockV += (dockT - dockV) * (1 - Math.exp(-dt * (calm ? 60 : 7))); cfg.moveDock(dockV); }
     for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (u.turn) o.rotation.y = (u.id === 'v+' ? -1 : 1) * u.v * .28; else if (u.sink) o.position.y -= u.v * .35; else if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }

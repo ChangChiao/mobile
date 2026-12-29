@@ -7,8 +7,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pad = (n, l = 2) => Stri
 const canvas = (w, h) => { const e = document.createElement('canvas'); e.width = w; e.height = h; return e; };
 
 // ---------- 取景世界：港邊小鎮，座標 1200 x 420，t 為毫秒 ----------
-const isNight = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
-const smiling = t => t % 9000 > 5600;
+export const isNight = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
+export const smiling = t => t % 9000 > 5600;
 export const SUBJECTS = [
   { id: 'balloon', name: '熱氣球', r: 30, hint: '在小鎮上空慢慢飄', at: t => [330 + Math.sin(t / 21000) * 210, 92 + Math.sin(t / 5000) * 14] },
   { id: 'boat', name: '帆船', r: 30, hint: '右邊的海面上', at: t => [880 + Math.sin(t / 17000) * 90, 226 + Math.sin(t / 900) * 1.5] },
@@ -20,7 +20,7 @@ export const SUBJECTS = [
   { id: 'sky', name: '太陽或月亮', r: 22, hint: '抬高鏡頭找找看', at: () => [760, 58] },
 ];
 const at = (id, t) => SUBJECTS.find(s => s.id === id).at(t);
-function world(g, t) {
+export function world(g, t) {
   const N = isNight(), box = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, dot = (x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, poly = (p, f) => { g.fillStyle = f; g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.fill(); };
   const line = (p, w, f) => { g.strokeStyle = f; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); p.forEach(q => g.lineTo(q[0], q[1])); g.stroke(); };
   let q = g.createLinearGradient(0, 0, 0, 240); (N ? ['#0c1434', '#27305c', '#7a5470'] : ['#4f9fce', '#a7d3df', '#f6e6c6']).forEach((c, i) => q.addColorStop(i / 2, c)); box(0, 0, WW, 240, q);
