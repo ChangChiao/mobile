@@ -78,9 +78,9 @@ const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)
 // 螺絲、刻字、薄片這類小零件的影子看不出來，不投影可省下大量陰影繪製
 function trimCasters(root) { root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, b) => a - b); if (d[2] < 3.2 || d[0] < .35 && d[2] < 14) o.castShadow = false; }); }
 
-/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、dockView 省略時轉到正面 */
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、views(各視角的 [左右, 上下] 角度)、from(進場角度)、near、far、sun(陰影涵蓋半徑)、multi(可同時按多鍵，os 需有 up)、sticks(可拖曳的搖桿)、focus(id，切換要看的物件)、step(dt, t，每格更新)、dockView 省略時轉到正面 */
 export function start(cfg) {
-  if (cfg.fov) { cam.fov = cfg.fov; cam.far = 5000; }
+  if (cfg.fov) { cam.fov = cfg.fov; cam.far = cfg.far || 5000; } if (cfg.near) cam.near = cfg.near;
   // ---------- 狀態與系統 ----------
   let coverT = 0, coverV = 0;
   const os = (cfg.createOS || createOS)(cfg.spec, { cover: v => { if (!cfg.slider) setCover(v); }, light: v => { if (!cfg.led) return; cfg.led.emissiveIntensity = v ? 6 : 0; cfg.glow.visible = v; } });
@@ -98,8 +98,8 @@ export function start(cfg) {
 
   // ---------- 視角 ----------
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const VIEWS = { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12], top: [Math.PI - .3, .98] };
-  let ry = calm ? -.2 : -2.4, rx = .05, ty = VIEWS.front[0], tx = .05, zoom = 1, tz = 1;
+  const VIEWS = cfg.views || { front: [-.2, .05], back: [Math.PI - .28, .05], left: [1.3, .12], right: [-1.3, .12], top: [Math.PI - .3, .98] };
+  let ry = calm ? VIEWS.front[0] : cfg.from || -2.4, rx = cfg.views ? VIEWS.front[1] : .05, ty = VIEWS.front[0], tx = rx, zoom = 1, tz = 1;
   const setView = v => { const [a, b] = VIEWS[v]; ty = a + Math.round((ry - a) / (2 * Math.PI)) * 2 * Math.PI; tx = b; };
 
   // ---------- 輸入 ----------
@@ -114,6 +114,7 @@ export function start(cfg) {
     return { id, m: o.userData.mover, p };
   }
   const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m; if (cfg.deep) { shadow.position.set(6, -34, -cfg.deep); Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 110, bottom: -110, far: 420 }); }
+  if (cfg.sun) { sun.position.set(-50, 90, 130).multiplyScalar(cfg.sun / 65); Object.assign(sun.shadow.camera, { left: -cfg.sun, right: cfg.sun, top: cfg.sun, bottom: -cfg.sun, near: cfg.sun, far: cfg.sun * 4.4 }); sun.shadow.normalBias = .4; }
   const KEYOBJ = {}; for (const o of hits) KEYOBJ[o.userData.key] = o.userData.mover;
   const objFor = id => KEYOBJ[{ ...alias, up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id] || KEYOBJ[id]; // 音量鍵分成兩顆的機型直接用 v+、v-
   let long;
@@ -130,28 +131,40 @@ export function start(cfg) {
     const g = cfg.lcd.glass; ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, cam);
     plane.setFromNormalAndCoplanarPoint(g.getWorldDirection(nv), g.getWorldPosition(pv)); const h = ray.ray.intersectPlane(plane, pv); if (h) lastXY = toScreen(g.worldToLocal(h)); return lastXY;
   }
+  // 遊戲主機：每根手指、每個按鍵各自按下與放開，搖桿用拖的
+  const grips = new Map(), down = (id, m = objFor(id)) => { if (id === 'cover') return cfg.cover && toggleCover(); if (m && m !== cfg.cover) m.userData.p = 1; os.key(id); }, lift = id => { const m = objFor(id); if (m) m.userData.p = 0; os.up(id); };
+  const grab = (e, h) => { grips.set(e.pointerId, { id: h.id, x: e.clientX, y: e.clientY, far: 0 }); if (!cfg.sticks.includes(h.id)) down(h.id, h.m); };
+  const pull = (e, g) => { if (!cfg.sticks.includes(g.id)) return; const k = 45, x = (e.clientX - g.x) / k, y = (e.clientY - g.y) / k, l = Math.max(1, Math.hypot(x, y)); g.far = Math.max(g.far, Math.hypot(x, y)); os.stick(g.id, x / l, y / l); };
+  const drop = e => { const g = grips.get(e.pointerId); grips.delete(e.pointerId); if (!cfg.sticks.includes(g.id)) return lift(g.id); os.stick(g.id, 0, 0); if (g.far < .1) { os.key(g.id); setTimeout(() => os.up(g.id), 90); } };
   const pts = new Map(); let drag = false, pinch = 0;
   canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    canvas.setPointerCapture(e.pointerId); if (cfg.multi) { const h = pick(e); if (h && h.id !== 'screen') return grab(e, h); } pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { if (finger != null) { finger = null; os.touch('up', -99, -99); } const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); release(); return; }
     const h = pick(e); if (h && h.id === 'screen') { finger = e.pointerId; const q = toScreen(h.p); os.touch('down', ...q); lastXY = q; } else if (h) press(h.id, h.m); else drag = true;
   });
   canvas.addEventListener('pointermove', e => {
+    if (grips.has(e.pointerId)) return pull(e, grips.get(e.pointerId));
     const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; return; }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) setZoom(tz * d / pinch); pinch = d; return; }
     if (finger === e.pointerId) return os.touch('move', ...onScreen(e));
     if (drag) { ty += dx * .009; tx = Math.max(-1, Math.min(1, tx + dy * .007)); canvas.style.cursor = 'grabbing'; }
   });
-  const up = e => { if (finger === e.pointerId) { finger = null; os.touch('up', ...lastXY); } pts.delete(e.pointerId); drag = false; pinch = 0; release(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  const up = e => { if (grips.has(e.pointerId)) return drop(e); if (finger === e.pointerId) { finger = null; os.touch('up', ...lastXY); } pts.delete(e.pointerId); drag = false; pinch = 0; if (!cfg.multi) release(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   const setZoom = v => { tz = Math.max(.7, Math.min(2.6, v)); };
   canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(tz * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   const MAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Backspace: 'c', q: 's1', w: 's2', '+': 'v+', '=': 'v+', '-': 'v-', ' ': 'cam', l: 'cover', ...cfg.keymap };
+  const keyOf = e => MAP[e.key] || MAP[e.key.toLowerCase()];
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
-    const k = MAP[e.key] || MAP[e.key.toLowerCase()] || (/^[0-9*#]$/.test(e.key) ? e.key : null); if (!k) return; e.preventDefault(); if (e.repeat && !/up|down|left|right|^c$/.test(k)) return; press(k);
+    const k = MAP[e.key] || MAP[e.key.toLowerCase()] || (/^[0-9*#]$/.test(e.key) ? e.key : null); if (!k) return; e.preventDefault(); if (cfg.multi) { if (!e.repeat) down(k); return; } if (e.repeat && !/up|down|left|right|^c$/.test(k)) return; press(k);
   });
-  addEventListener('keyup', release); addEventListener('blur', release);
+  if (cfg.multi) {
+    addEventListener('keyup', e => { const k = keyOf(e); if (k) lift(k); }); addEventListener('blur', () => { for (const k of new Set(Object.values(MAP))) lift(k); });
+    document.addEventListener('click', e => { if (e.detail) document.activeElement.blur(); }); // 滑鼠點過的按鈕不留焦點，Enter、空白鍵才能給手把用
+  } else { addEventListener('keyup', release); addEventListener('blur', release); }
+  document.querySelectorAll('#focus button').forEach(b => b.onclick = () => focusOn(b.dataset.f));
+  const focusOn = f => { document.querySelectorAll('#focus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === f)); cfg.focus(f); tz = 1; setView('front'); };
   $('.model[aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' }); // 手機版機型列可橫向捲動
   document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
   let dockT = 0, dockV = 0; const dockTo = v => { dockT = v ? 1 : 0; $('#dock').setAttribute('aria-pressed', !!v); setView(cfg.dockView && v ? cfg.dockView : 'front'); if (cfg.dockView && v) setTimeout(() => { if (dockT) { setView('front'); os.charge(true); } }, 2300); else os.charge(!!v); }; if (cfg.moveDock) $('#dock').onclick = () => dockTo(!dockT); // 無線充電板
@@ -167,10 +180,10 @@ export function start(cfg) {
   addEventListener('resize', resize); resize();
   trimCasters(phone); let prev = 0;
   renderer.setAnimationLoop(t => {
-    if (still && t - active > 1500 && t - prev < 24) return; // 沒人操作、機身也沒動：只剩桌布這類慢動畫，降到 30～40 FPS
+    if (still && !(os.busy && os.busy()) && t - active > 1500 && t - prev < 24) return; // 沒人操作、機身也沒動：只剩桌布這類慢動畫，降到 30～40 FPS
     const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
     ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
-    const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0) + coverV * (cfg.widen || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
+    cfg.step && cfg.step(dt, t); const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0) + coverV * (cfg.widen || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
     shadow.scale.y = (cfg.shade ? cfg.shade[1] : 1) + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = (.35 + .65 * Math.abs(Math.cos(ry))) * (cfg.shade ? cfg.shade[0] : 1);
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV); if (cfg.moveDock) { dockV += (dockT - dockV) * (1 - Math.exp(-dt * (calm ? 60 : 7))); cfg.moveDock(dockV); }
     for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (u.turn) o.rotation.y = (u.id === 'v+' ? -1 : 1) * u.v * .28; else if (u.sink) o.position.y -= u.v * .35; else if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
@@ -182,5 +195,5 @@ export function start(cfg) {
     const parts = sceneSign(phone, true), view = sceneSign(phone, true, cam); still = view === pose; pose = view; if (parts !== shade) { shade = parts; renderer.shadowMap.needsUpdate = true; } renderer.render(scene, cam);
   });
   canvas.addEventListener('webglcontextrestored', () => { drawn = shade = NaN; });
-  window.__phone = { os, press, release, setView, setColor };
+  window.__phone = { os, press: cfg.multi ? down : press, release: cfg.multi ? lift : release, setView, setColor, focusOn };
 }
