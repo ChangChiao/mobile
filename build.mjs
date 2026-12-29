@@ -1,6 +1,10 @@
 // 把 src/ 打包成單一、可離線雙擊開啟的 HTML，每個機型一份
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { bake } from './src/sdf.js';
+
+// 'baked:<機型>'：打包時先算好機身網格，開啟頁面就不必現場計算
+const baked = { name: 'baked', setup(b) { b.onResolve({ filter: /^baked:/ }, a => ({ path: a.path.slice(6), namespace: 'baked' })); b.onLoad({ filter: /.*/, namespace: 'baked' }, async a => { const { BAKE } = await import(`./src/${a.path}.body.js`); return { contents: JSON.stringify(Object.fromEntries(Object.entries(BAKE).map(([k, v]) => [k, bake(...v)]))), loader: 'json' }; }); } };
 
 const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`, view = row('拖曳', '轉動手機') + row('滾輪', '縮放');
 const keypad = (cover, ...extra) => view + row('方向鍵', '導覽鍵') + row('Enter', '中央確認鍵') + row('Q / W', '左、右軟鍵') + extra.join('') + row('⌫', '清除') + row('0-9 * #', '數字鍵') + row('+ / −', '音量鍵') + row('空白鍵', '快門') + row('L', cover);
@@ -24,7 +28,7 @@ const MODELS = {
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
-  const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, minify: true, write: false, format: 'iife', target: 'es2020' });
+  const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, plugins: [baked], minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}>${v.name}</a>`).join('');
   const page = html.replaceAll('{{NAME}}', m.name).replace('{{TOP}}', m.top ? '<button data-v="top">頂面</button>' : '').replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);

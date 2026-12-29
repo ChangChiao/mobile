@@ -2,36 +2,21 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { phone, phys, tex, mesh, rr, ext, decal, key, addScreen, makeGlow, start } from './stage.js';
-import { sdfGeometry, sdfRaycast, smin, smax, rbox, step01 } from './sdf.js';
+import { sdfRaycast, unbake } from './sdf.js';
+import { CX, LY, PV, body, lidShape } from './d5100.body.js';
+import baked from 'baked:d5100'; // 打包時先算好的機身網格
 import { SANS, BOLT, grainSkin, mBlack, mDark, mRub, mChrome, mSteel, mGloss, mBtn, mBarrel, cylZ, label, word, button, lathe, ribs, wrap, surface } from './slrkit.js';
 import { createSlr, SW, SH, MODES } from './slr.js';
 
 const HEAVY = `italic 800 {}px "Avenir Next","Helvetica Neue",${SANS}`;
-const root = new THREE.Group(), H0 = 48.5, CX = 15.6, LY = 36.5; root.position.set(0, -H0, -28); phone.add(root);
+const root = new THREE.Group(), H0 = 48.5; root.position.set(0, -H0, -28); phone.add(root);
 
 // ---------- 機身曲面 ----------
-const hump = (x, y, z) => { const dx = Math.abs(x - CX) - (20.5 - (y - 76) * .42), top = y - 95.4 + 5.5 * (Math.max(0, z + 5) / 43) ** 2; return smax(smax(smax(dx * .92, top, 7), z - 38.6, 5), Math.max(-23 - z, 56 - y), 4); };
-const lidCut = (x, y, z) => Math.max(77 + 11.5 * step01(17, 38, z) - y, -5 + 5 * (1 - ((x - CX) / 13) ** 2) - z);
-function body(x, y, z) {
-  const deck = (y - 75) * .976 + z * .215; let b = rbox(x, y, z, .5, 39, -6.2, 62.5, 39, 20.3, 7);
-  b = smax(b, (x - 37) * .46 + (y - 77) * .888, 5); b = smax(b, -(x + 24) * .254 + (y - 76) * .967, 5); b = smax(b, (y - 69) * .8 - (z + 26.5) * .6, 4);
-  b = smax(b, (x - 58) * .6 + (z - 8) * .8, 6);
-  let g = smin(rbox(x, y, z, -46, 34, 1, 17.4, 34, 27.6, 12), rbox(x, y, z, -44.8, 66, 8.5, 18.4, 9, 25.3, 7), 2.5); b = smax(smin(b, g, 7), deck, 3);
-  const q = Math.hypot(x - CX, y - LY), c = smax(q - 32.6 - Math.max(0, 36.6 - z) * .1, Math.max(z - 36.8, -z - 8), 1.6); b = smin(b, c, 9);
-  const h = hump(x, y, z), hb = Math.min(smax(h, -lidCut(x, y, z), .5), h + 3.2); b = smin(b, hb, 6);
-  b = smin(b, rbox(x, y, z, CX, 71, -24, 17.5, 13, 8.4, 5), 4); b = smin(b, rbox(x, y, z, CX, 86, -18, 13.6, 9, 11, 3.5), 3);
-  b = smin(b, rbox(x, y, z, -50.6, 48.5, -25, 10.5, 8, 4, 3.6), 5);
-  b = smax(b, -y, 2.4); // 融合會往外凸，底面要切平
-  b = smax(b, -rbox(x, y, z, 13.1, 25.4, -34, 41.1, 28.8, 12.4, 1), .8); // 螢幕凹槽
-  b = smax(b, 25.8 - q - Math.max(0, 6 - z) * 3, .8); // 鏡室
-  for (const sx of [-63, 63.4]) b = smax(b, -rbox(x, y, z, sx, 66, -8, 3.4, 4.2, 8, 2), 1.4); // 背帶扣凹槽
-  return b;
-}
 // 細砂塑膠、握把皮紋與紅色飾條都在著色器裡依位置畫出
 const skin = grainSkin(`float t = clamp((vO.x + 53.) / 25.6, 0., 1.), lo = 60.9 - 13.*t + 18.6*t*t, up = 60.9 - 1.2*t + 6.8*t*t; float d = max(max(vO.x + 28.4, 4. - vO.y), max(vO.y - lo, 3. - vO.z)); float aa = fwidth(d) + .02;
  gRub = 1. - smoothstep(-aa, aa, d); gRed = vO.z > 8. && vO.x > -53. && vO.x < -27.4 ? smoothstep(lo - .05, lo + .1, vO.y) * (1. - smoothstep(up - .1, up + .05, vO.y)) : 0.;
  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0075), gRub); diffuseColor.rgb *= 1. - .85 * (1. - smoothstep(.12, .3 + aa, abs(d))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .012, .018), gRed);`);
-sdfRaycast(mesh(sdfGeometry(body, [-66, -2, -36], [67, 100, 42], .95), skin, 0, 0, 0, root), body);
+sdfRaycast(mesh(unbake(baked.body), skin, 0, 0, 0, root), body);
 
 const on = surface(root, body);
 
@@ -79,8 +64,8 @@ button(on('top', -35.2, 9.6), 'rec', 2.1, g => { g.fillStyle = '#e2372c'; g.begi
 // 熱靴
 { const o = new THREE.Group(); o.position.set(CX, 95, -19); o.rotation.x = -Math.PI / 2; root.add(o); mesh(new RoundedBoxGeometry(21, 17, 1.4, 3, .4), mDark, 0, 0, 0, o); for (const s of [-1, 1]) { mesh(new RoundedBoxGeometry(1.2, 17, 3.2, 3, .3), mSteel, s * 10.2, 0, 1.4, o); mesh(new RoundedBoxGeometry(4.2, 17, 1, 3, .3), mSteel, s * 8.6, 0, 2.8, o); } mesh(new THREE.BoxGeometry(12, 14, .3), mSteel, 0, 0, .75, o); for (const [x, y] of [[0, 0], [-3.4, -3.4], [3.4, -3.4], [-3.4, 3]]) cylZ(.9, .9, .2, mDark, 1, Object.assign(new THREE.Group(), {}).translateX(x).translateY(y).add && (() => { const q = new THREE.Group(); q.position.set(x, y, 0); o.add(q); return q; })(), 20); }
 // 彈起式閃光燈：稜鏡罩上蓋
-const PV = [CX, 89.5, -7], lid = new THREE.Group(); lid.position.set(...PV); root.add(lid); lid.userData.fixed = 1;
-{ const f = (x, y, z) => { const X = x + PV[0], Y = y + PV[1], Z = z + PV[2], h = hump(X, Y, Z); return Math.max(smax(h, lidCut(X, Y, Z) + .4, .5), -(h + 2.4)); }; key(sdfRaycast(mesh(sdfGeometry(f, [-26, -16, -4], [26, 10, 50], .85), skin, 0, 0, 0, lid), f), 'flash', lid); }
+const lid = new THREE.Group(); lid.position.set(...PV); root.add(lid); lid.userData.fixed = 1;
+key(sdfRaycast(mesh(unbake(baked.lid), skin, 0, 0, 0, lid), lidShape), 'flash', lid);
 const mLed = new THREE.MeshStandardMaterial({ color: 0xe9ebe8, emissive: 0xffffff, emissiveIntensity: 0, roughness: .15, metalness: .3 }); mesh(new RoundedBoxGeometry(22, 5, 9, 4, 1), mBlack, 0, -3.4, 37, lid); mesh(new RoundedBoxGeometry(18.6, .6, 6.8, 3, .2), mLed, 0, -6, 37, lid); for (let i = 0; i < 18; i++) mesh(new THREE.BoxGeometry(.14, .2, 6.4), mSteel, -8.5 + i, -6.3, 37, lid); for (const s of [-1, 1]) mesh(new RoundedBoxGeometry(2.6, 5, 36, 3, .8), mBlack, s * 11.6, -4.6, 18, lid); const glow = makeGlow(lid, 0, -10, 37); glow.scale.set(95, 95, 1);
 
 // ---------- 背面 ----------

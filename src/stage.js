@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createOS, W } from './os.js';
 import * as A from './audio.js';
+import { inkOf, resetInk, sceneSign } from './idle.js';
 
 const $ = s => document.querySelector(s), canvas = $('#gl');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { $('#err').style.display = 'grid'; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // 只在零件或視角有變時重算，見 start()
+ renderer.shadowMap.type = THREE.PCFShadowMap;
 export const phone = new THREE.Group();
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 10, 1500); scene.add(phone);
 
@@ -72,6 +74,9 @@ export const key = (o, id, group) => { o.userData.key = id; o.userData.mover = g
 
 // ---------- 背景柔影 ----------
 const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(15,20,26,.75)'; g.beginPath(); g.roundRect(36, 40, 56, 112, 12); g.fill(); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(105, 175), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); o.position.set(5, -9, -70); o.renderOrder = -1; scene.add(o); return o; })();
+
+// 螺絲、刻字、薄片這類小零件的影子看不出來，不投影可省下大量陰影繪製
+function trimCasters(root) { root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, b) => a - b); if (d[2] < 3.2 || d[0] < .35 && d[2] < 14) o.castShadow = false; }); }
 
 /** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、dockView 省略時轉到正面 */
 export function start(cfg) {
@@ -153,13 +158,16 @@ export function start(cfg) {
   if ($('#cover')) $('#cover').onclick = () => { setView(cfg.coverView || (cfg.slider ? 'front' : 'back')); toggleCover(); }; $('#ring').onclick = () => { if (cfg.ringView !== null) setView('front'); os.incoming(); };
 
   // ---------- 迴圈 ----------
+  let active = 0, still = false; for (const n of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'click', 'resize']) addEventListener(n, () => { active = performance.now(); }, { capture: true, passive: true });
+  let drawn = NaN, shade = NaN, lcdInk = NaN, pose = NaN; // 上一次畫出的內容、陰影與螢幕的指紋
   function resize() {
     const w = innerWidth, h = innerHeight, m = w <= 900; renderer.setSize(w, h, false); cam.aspect = w / h;
-    if (m) cam.setViewOffset(w, h, 0, cfg.moveDock ? 80 : 65, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+    if (m) cam.setViewOffset(w, h, 0, cfg.moveDock ? 80 : 65, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); drawn = NaN; // 改尺寸會清空畫布
   }
   addEventListener('resize', resize); resize();
-  let prev = 0;
+  trimCasters(phone); let prev = 0;
   renderer.setAnimationLoop(t => {
+    if (still && t - active > 1500 && t - prev < 24) return; // 沒人操作、機身也沒動：只剩桌布這類慢動畫，降到 30～40 FPS
     const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
     ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
     const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0) + coverV * (cfg.widen || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
@@ -167,7 +175,12 @@ export function start(cfg) {
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV); if (cfg.moveDock) { dockV += (dockT - dockV) * (1 - Math.exp(-dt * (calm ? 60 : 7))); cfg.moveDock(dockV); }
     for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (u.turn) o.rotation.y = (u.id === 'v+' ? -1 : 1) * u.v * .28; else if (u.sink) o.position.y -= u.v * .35; else if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
     cfg.light(os.lit(), C);
-    cfg.lcd.g.setTransform(cfg.lcd.k, 0, 0, cfg.lcd.k, 0, 0); os.frame(cfg.lcd.g, t); cfg.lcd.t.needsUpdate = true; renderer.render(scene, cam);
+    const el = cfg.lcd.g.canvas; resetInk(el); cfg.lcd.g.setTransform(cfg.lcd.k, 0, 0, cfg.lcd.k, 0, 0); os.frame(cfg.lcd.g, t);
+    // 畫面、零件、視角都和上一格相同就不重畫，靜止時幾乎不耗電
+    const ink = inkOf(el); if (ink !== lcdInk) { lcdInk = ink; cfg.lcd.t.needsUpdate = true; }
+    const now = sceneSign(scene, false, cam, innerWidth, innerHeight, renderer.getPixelRatio()); if (now === drawn) { still = true; return; } drawn = now;
+    const parts = sceneSign(phone, true), view = sceneSign(phone, true, cam); still = view === pose; pose = view; if (parts !== shade) { shade = parts; renderer.shadowMap.needsUpdate = true; } renderer.render(scene, cam);
   });
+  canvas.addEventListener('webglcontextrestored', () => { drawn = shade = NaN; });
   window.__phone = { os, press, release, setView, setColor };
 }
