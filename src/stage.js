@@ -78,7 +78,7 @@ const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)
 // 螺絲、刻字、薄片這類小零件的影子看不出來，不投影可省下大量陰影繪製
 function trimCasters(root) { root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, b) => a - b); if (d[2] < 3.2 || d[0] < .35 && d[2] < 14) o.castShadow = false; }); }
 
-/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、views(各視角的 [左右, 上下] 角度)、from(進場角度)、near、far、sun(陰影涵蓋半徑)、multi(可同時按多鍵，os 需有 up)、sticks(可拖曳的搖桿)、focus(id，切換要看的物件)、step(dt, t，每格更新)、dockView 省略時轉到正面 */
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、views(各視角的 [左右, 上下] 角度)、from(進場角度)、near、far、sun(陰影涵蓋半徑)、multi(可同時按多鍵，os 需有 up)、sticks(可拖曳的搖桿)、hover(滑鼠移到螢幕上就回報位置，os 需有 hover)、focus(id，切換要看的物件)、step(dt, t，每格更新)、dockView 省略時轉到正面 */
 export function start(cfg) {
   if (cfg.fov) { cam.fov = cfg.fov; cam.far = cfg.far || 5000; } if (cfg.near) cam.near = cfg.near;
   // ---------- 狀態與系統 ----------
@@ -132,7 +132,7 @@ export function start(cfg) {
     plane.setFromNormalAndCoplanarPoint(g.getWorldDirection(nv), g.getWorldPosition(pv)); const h = ray.ray.intersectPlane(plane, pv); if (h) lastXY = toScreen(g.worldToLocal(h)); return lastXY;
   }
   // 遊戲主機：每根手指、每個按鍵各自按下與放開，搖桿用拖的
-  const grips = new Map(), down = (id, m = objFor(id)) => { if (id === 'cover') return cfg.cover && toggleCover(); if (m && m !== cfg.cover) m.userData.p = 1; os.key(id); }, lift = id => { const m = objFor(id); if (m) m.userData.p = 0; os.up(id); };
+  const grips = new Map(), down = (id, m = objFor(id)) => { if (id === 'cover') return cfg.cover && toggleCover(); if (m && m !== cfg.cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); }, lift = id => { const m = objFor(id); if (m) m.userData.p = 0; os.up(id); };
   const grab = (e, h) => { grips.set(e.pointerId, { id: h.id, x: e.clientX, y: e.clientY, far: 0 }); if (!cfg.sticks.includes(h.id)) down(h.id, h.m); };
   const pull = (e, g) => { if (!cfg.sticks.includes(g.id)) return; const k = 45, x = (e.clientX - g.x) / k, y = (e.clientY - g.y) / k, l = Math.max(1, Math.hypot(x, y)); g.far = Math.max(g.far, Math.hypot(x, y)); os.stick(g.id, x / l, y / l); };
   const drop = e => { const g = grips.get(e.pointerId); grips.delete(e.pointerId); if (!cfg.sticks.includes(g.id)) return lift(g.id); os.stick(g.id, 0, 0); if (g.far < .1) { os.key(g.id); setTimeout(() => os.up(g.id), 90); } };
@@ -144,7 +144,7 @@ export function start(cfg) {
   });
   canvas.addEventListener('pointermove', e => {
     if (grips.has(e.pointerId)) return pull(e, grips.get(e.pointerId));
-    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; return; }
+    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = pick(e), s = h && h.id === 'screen'; canvas.style.cursor = s && cfg.hover ? 'none' : h ? 'pointer' : 'grab'; if (cfg.hover) os.hover(s ? toScreen(h.p) : null); } return; }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) setZoom(tz * d / pinch); pinch = d; return; }
     if (finger === e.pointerId) return os.touch('move', ...onScreen(e));
@@ -186,7 +186,7 @@ export function start(cfg) {
     cfg.step && cfg.step(dt, t); const fit = innerWidth <= 900 ? (cfg.moveDock ? 1.42 : 1.32) : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, (Math.max(26, cfg.wide || 0) + dockV * (cfg.dockGrow || 0) + coverV * (cfg.widen || 0)) * 1.15 / half / (innerWidth <= 900 ? cam.aspect : Math.max(.5, (innerWidth - 540) / innerHeight))) / zoom + 7;
     shadow.scale.y = (cfg.shade ? cfg.shade[1] : 1) + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = (.35 + .65 * Math.abs(Math.cos(ry))) * (cfg.shade ? cfg.shade[0] : 1);
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV); if (cfg.moveDock) { dockV += (dockT - dockV) * (1 - Math.exp(-dt * (calm ? 60 : 7))); cfg.moveDock(dockV); }
-    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (u.turn) o.rotation.y = (u.id === 'v+' ? -1 : 1) * u.v * .28; else if (u.sink) o.position.y -= u.v * .35; else if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
+    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover || u.fixed) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (u.turn) o.rotation.y = (u.id === 'v+' ? -1 : 1) * u.v * .28; else if (u.sink) o.position.y -= u.v * .35; else if (id === 'cam' || id === 'action' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power' && !cfg.multi) { if (Math.abs(u.home.x) > 25) o.position.x -= u.v * .3 * Math.sign(u.home.x); else o.position.y -= u.v * .3; } else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
     cfg.light(os.lit(), C);
     const el = cfg.lcd.g.canvas; resetInk(el); cfg.lcd.g.setTransform(cfg.lcd.k, 0, 0, cfg.lcd.k, 0, 0); os.frame(cfg.lcd.g, t);
     // 畫面、零件、視角都和上一格相同就不重畫，靜止時幾乎不耗電

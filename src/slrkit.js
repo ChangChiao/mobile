@@ -18,7 +18,7 @@ vec4 nz(vec3 x){ vec3 i = floor(x), w = fract(x), u = w*w*(3.-2.*w), d = 6.*w*(1
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .72, gRub), .24, gRed);')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 a = nz(vO * 2.6).yzw, b = nz(vO * vec3(1.5, 1.1, 1.5)).yzw + .6 * nz(vO * 3.1 + 7.).yzw; normal = normalize(normal - normalMatrix * mix(a * ${grain}, b * .17, gRub) * (1. - gRed)); }`);
-}; return skin;
+}; skin.customProgramCacheKey = () => region + grain; return skin; // 著色內容隨參數而變，不指定的話 three 會誤用別的材質的程式
 }
 // 從 dir 方向射向機身，回傳貼在表面的群組：+z 為法線
 const DIR = { front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], bottom: [0, -1, 0] };

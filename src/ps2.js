@@ -1,21 +1,17 @@
 // PlayStation 2（SCPH-39004 厚機）、DualShock 2 手把與一台無品牌映像管電視。單位 mm
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { phone, phys, tex, mesh, rr, ext, loft, decal, key, start } from './stage.js';
+import { phone, phys, tex, mesh, rr, ext, loft, key, start } from './stage.js';
 import { sdfRaycast, unbake } from './sdf.js';
 import { LX, SX, SY, body as padBody } from './ps2.body.js';
 import baked from 'baked:ps2';
 import { SANS, cylZ, label, word, lathe, grainSkin } from './slrkit.js';
+import { group, bx, pile, face, mix, led, makeGround, makeBlob, spot, tube } from './conkit.js';
 import { createPs2, DISCS } from './ps2os.js';
 import { GW, GH } from './ps2games.js';
 
 const COLORS = { black: { label: '午夜黑', swatch: '#1b1b1e', c: 0x17171a, d: 0x101012, pad: 0x161618, btn: 0x2c2d31, m: 0, ink: '#8d9097', logo: ['#5a62d8', '#3fa9dc'] }, silver: { label: '緞銀', swatch: '#b9bdc4', c: 0xa9adb5, d: 0x8b8f97, pad: 0xa4a8b0, btn: 0x55585f, m: .55, ink: '#2b2e35', logo: ['#4b53c8', '#2b8fc4'] }, white: { label: '陶瓷白', swatch: '#efeee9', c: 0xe9e8e3, d: 0xd2d1cc, pad: 0xe6e5e0, btn: 0x8d9096, m: 0, ink: '#5b5e66', logo: ['#7d86e0', '#4bb4e0'] } };
 const mBody = phys({ color: 0x17171a, roughness: .5 }), mCore = phys({ color: 0x101012, roughness: .6 }), mDark = phys({ color: 0x050506, roughness: .7 }), mHole = new THREE.MeshBasicMaterial({ color: 0x020203 }), mMetal = phys({ color: 0xc8cacd, metalness: .9, roughness: .28 }), mCable = phys({ color: 0x111113, roughness: .55 }), mCard = phys({ color: 0x141416, roughness: .45 }), mBlue = phys({ color: 0x2438a8, roughness: .42, metalness: .2 });
-const group = (p, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
-const bx = (w, h, d, x, y, z, r = 0) => { const g = r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d).toNonIndexed(); return g.translate(x, y, z); };
-const pile = (list, m, p) => mesh(mergeGeometries(list), m, 0, 0, 0, p);
-const face = (p, X, Y, x, y, z) => { const a = new THREE.Vector3(...X), b = new THREE.Vector3(...Y), o = group(p, x, y, z); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, a.clone().cross(b))); return o; }; // 貼在指定朝向的面上
 const inks = []; const ink = (w, h, draw, p, x = 0, y = 0, z = .06, k = 24) => { let col = COLORS.black; const o = label(w, h, g => { g.fillStyle = g.strokeStyle = col.ink; draw(g, col); }, p, x, y, z, k); inks.push(C => { col = C; o.material.map.redraw(); }); return o; };
 // 自行設計的折線字：等粗、削角、筆畫留斷口，不描摹原廠標誌。每個字是幾段折線
 const BIG = [[[0, 28, 0, 5], [0, 0, 31, 0, 36, 5, 36, 16, 5, 16]], [[36, 0, 5, 0, 0, 5, 0, 14, 31, 14], [36, 17, 36, 23, 31, 28, 0, 28]], [[0, 0, 31, 0, 36, 5, 36, 14, 5, 14], [0, 17, 0, 28, 36, 28]]];
@@ -48,7 +44,7 @@ const pivot = group(world), con = group(pivot, 0, -39, 0), F = 91, RY = i => 76.
   const sony = face(con, [0, -1, 0], [1, 0, 0], 143, 57, F + .5); label(34, 9, g => { g.fillStyle = '#d9dbdf'; g.font = '700 8px Georgia,"Times New Roman",serif'; g.fillText('SONY', 0, .4, 29); }, sony, 0, 0, .1, 40); mesh(new THREE.BoxGeometry(29, 7.4, .8), mCore, 0, 0, -.55, sony);
 }
 // 電源／重設與退片鍵
-const led = (c, i = 0) => new THREE.MeshStandardMaterial({ color: 0x111114, emissive: c, emissiveIntensity: i, roughness: .4 }), mPow = led(0xff2a1a), mEj = led(0x3f6cff);
+const mPow = led(0xff2a1a), mEj = led(0x3f6cff);
 const cap = (id, y, draw, m) => { const g = group(con, 131, y, F); key(mesh(new RoundedBoxGeometry(12.6, 9.6, 8, 3, .7), mBody, 0, 0, -3.4, g), id, g); mesh(new THREE.BoxGeometry(9, .9, .3), m, 0, -3.6, .62, g).castShadow = false; label(12, 9, draw, g, 0, .5, .66, 50); return g; };
 cap('reset', RY(1) - 1, g => { g.strokeStyle = g.fillStyle = '#3fd0a4'; g.lineWidth = .5; g.beginPath(); g.arc(0, -1.6, 1.7, -1, 4.14); g.moveTo(0, -4); g.lineTo(0, -1.9); g.stroke(); g.font = `600 2.3px ${SANS}`; g.fillText('RESET', 0, 2); }, mPow);
 cap('eject', RY(4), g => { g.strokeStyle = '#7f9bff'; g.lineWidth = .5; g.beginPath(); g.moveTo(-2.3, .3); g.lineTo(0, -2.8); g.lineTo(2.3, .3); g.closePath(); g.stroke(); g.strokeRect(-2.3, 1.2, 4.6, 1.1); }, mEj);
@@ -101,8 +97,7 @@ const mLip = phys({ color: 0x161618, roughness: .5, side: 2 }), mAna = led(0xff2
   const B = face(pad, [-1, 0, 0], [0, 1, 0], 0, 0, -24.02); label(28, 18, g => { g.strokeStyle = 'rgba(150,152,160,.35)'; g.lineWidth = .25; g.beginPath(); g.roundRect(-13.4, -8.4, 26.8, 16.8, 1.4); g.stroke(); g.fillStyle = '#7d8087'; g.font = '700 3.6px Georgia,serif'; g.fillText('SONY', -7.4, -5); g.font = `600 2px ${SANS}`; ['ANALOG CONTROLLER', 'SCPH-10010   3.5 V', 'Fan-made web replica', 'Not a Sony product'].forEach((t, i) => g.fillText(t, 0, -1.2 + i * 2.7)); }, B, 0, 6, .05, 40); for (const [x, y] of [[3, 16.6], [-4, -14]]) { mesh(new THREE.CircleGeometry(1.9, 24), mHole, x, y, .03, B); mesh(new THREE.CircleGeometry(1.4, 24), mMetal, x, y, .05, B); label(2.4, 2.4, g => { g.strokeStyle = '#222'; g.lineWidth = .4; g.beginPath(); g.moveTo(-.9, 0); g.lineTo(.9, 0); g.moveTo(0, -.9); g.lineTo(0, .9); g.stroke(); }, B, x, y, .07); }
   const c = mesh(new THREE.CylinderGeometry(2.6, 3.2, 9, 24), mCable, 0, 22, -11, pad); c.castShadow = true;
 }
-const tube = (pts, r, p, n = 160) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => q.isVector3 ? q : new THREE.Vector3(...q))), n, r, 12), mCable, 0, 0, 0, p);
-const stub = tube([[0, 24, -11], [0, 44, -11], [6, 66, -16], [22, 84, -26], [44, 96, -40]], 1.75, pad, 60);
+const stub = tube([[0, 24, -11], [0, 44, -11], [6, 66, -16], [22, 84, -26], [44, 96, -40]], 1.75, mCable, pad, 60);
 const prop = group(world); mesh(ext(rr(60, 34, 3), 2, .4), phys({ color: 0xffffff, transparent: true, opacity: .25, roughness: .1 }), 0, 17, 0, prop).rotation.x = -.5;
 
 // ========== 電視（無品牌）==========
@@ -121,9 +116,8 @@ const tv = group(world), SWD = 284, SHT = 213; let lcd;
 const mTvLed = led(0xff3020, 2); mesh(new THREE.CircleGeometry(1.7, 20), mTvLed, 18, 25, .12, tv);
 
 // ========== 桌面、線材與各部位的擺放 ==========
-const ground = mesh(new THREE.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .32 }), 0, 0, 0, world); ground.castShadow = false;
-const blob = () => { const t = tex(64, 64, 2, g => { const q = g.createRadialGradient(32, 32, 6, 32, 32, 32); q.addColorStop(0, 'rgba(12,16,22,.62)'); q.addColorStop(.55, 'rgba(12,16,22,.3)'); q.addColorStop(1, 'rgba(12,16,22,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }), o = decal(t, 1, 1, 0); world.add(o); o.rotation.x = -Math.PI / 2; o.position.y = .5; o.renderOrder = -1; return o; }, bTv = blob(), bCon = blob(), bPad = blob();
-const mix = (a, b, t) => a + (b - a) * t, PAD = [18, 47, 235], TILT = -1.0;
+const ground = makeGround(world), bTv = makeBlob(world), bCon = makeBlob(world), bPad = makeBlob(world);
+const PAD = [18, 47, 235], TILT = -1.0;
 const LAY = [{ tv: 112, con: -160, z: 40, mid: [2, 158, 60], half: 178, wide: 310, pad: PAD }, { tv: 190, con: -168, z: 70, mid: [30, 152, 60], half: 176, wide: 372, pad: [84, 47, 250] }]; // 直放、橫放
 function pose(v, F) { // v：0 直放、1 橫放
   pivot.rotation.z = Math.PI / 2 * (1 - v); pivot.position.set(mix(LAY[0].con, LAY[1].con, v), mix(155.5, 41.4, v) + Math.sin(v * Math.PI) * 60, mix(LAY[0].z, LAY[1].z, v)); badge.rotation.z = -Math.PI / 2 * (1 - v); tv.position.set(mix(LAY[0].tv, LAY[1].tv, v), 0, -40); stand.position.set(LAY[0].con, 0, LAY[0].z);
@@ -131,8 +125,8 @@ function pose(v, F) { // v：0 直放、1 橫放
 pad.rotation.order = 'YXZ'; const plugs = [], leads = LAY.map((L, i) => { // 手把線、AV 線與電源線
   pose(i); pad.position.set(...L.pad); pad.rotation.set(TILT, -.1, 0); phone.updateMatrixWorld(true); const g = group(world), w = (o, x, y, z) => o.localToWorld(new THREE.Vector3(x, y, z)), port = [w(con, -103.5, RY(4), F + 2), w(con, -103.5, RY(4), F + 26), w(con, -103.5, RY(4), F + 44)], c0 = w(pad, 0, 24, -11), c1 = w(pad, 0, 40, -11);
   const pg = group(con, -103.5, RY(4), F); mesh(new RoundedBoxGeometry(40, 12.6, 24, 4, 2.4), mCard, 0, 0, 11, pg); for (let k = 0; k < 6; k++) mesh(new THREE.BoxGeometry(41, 12.9, .5), mDark, 0, 0, 4 + k * 1.6, pg); cylZ(4, 3, 9, mCable, 27, pg, 24); pg.visible = false; plugs.push(pg);
-  const e = port[2]; tube([port[1], e, new THREE.Vector3(e.x + 6, 7, e.z + 26), new THREE.Vector3(mix(e.x, c1.x, .4), 2.6, e.z + 46), new THREE.Vector3(c1.x - 34, 2.6, c1.z - 18), new THREE.Vector3(c1.x - 8, c1.y - 14, c1.z - 16), c1, c0], 1.75, g, 200); mesh(new THREE.CylinderGeometry(7.5, 7.5, 22, 32).rotateZ(Math.PI / 2), mCable, 0, 0, 0, g).position.copy(new THREE.Vector3(mix(e.x, c1.x, .4), 7.5, e.z + 46));
-  const av = w(con, -128.5, 15, -F - 2), av2 = w(con, -128.5, 15, -F - 30), ac = w(con, -117.5, 48, -F - 2), ac2 = w(con, -117.5, 48, -F - 34), T = L.tv; tube([av, av2, new THREE.Vector3(av2.x + 20, 4, av2.z - 60), new THREE.Vector3(T - 120, 3, -330), new THREE.Vector3(T - 40, 60, -380), new THREE.Vector3(T - 30, 110, -338)], 2.4, g); tube([ac, ac2, new THREE.Vector3(ac2.x - 20, 4, ac2.z - 70), new THREE.Vector3(ac2.x - 60, 3, -330), new THREE.Vector3(ac2.x - 120, 3, -420)], 2.6, g); mesh(new RoundedBoxGeometry(26, 16, 9, 3, 1.4), mBody, 0, 0, 0, g).position.set(T - 30, 112, -302); g.visible = false; return g;
+  const e = port[2]; tube([port[1], e, new THREE.Vector3(e.x + 6, 7, e.z + 26), new THREE.Vector3(mix(e.x, c1.x, .4), 2.6, e.z + 46), new THREE.Vector3(c1.x - 34, 2.6, c1.z - 18), new THREE.Vector3(c1.x - 8, c1.y - 14, c1.z - 16), c1, c0], 1.75, mCable, g, 200); mesh(new THREE.CylinderGeometry(7.5, 7.5, 22, 32).rotateZ(Math.PI / 2), mCable, 0, 0, 0, g).position.copy(new THREE.Vector3(mix(e.x, c1.x, .4), 7.5, e.z + 46));
+  const av = w(con, -128.5, 15, -F - 2), av2 = w(con, -128.5, 15, -F - 30), ac = w(con, -117.5, 48, -F - 2), ac2 = w(con, -117.5, 48, -F - 34), T = L.tv; tube([av, av2, new THREE.Vector3(av2.x + 20, 4, av2.z - 60), new THREE.Vector3(T - 120, 3, -330), new THREE.Vector3(T - 40, 60, -380), new THREE.Vector3(T - 30, 110, -338)], 2.4, mCable, g); tube([ac, ac2, new THREE.Vector3(ac2.x - 20, 4, ac2.z - 70), new THREE.Vector3(ac2.x - 60, 3, -330), new THREE.Vector3(ac2.x - 120, 3, -420)], 2.6, mCable, g); mesh(new RoundedBoxGeometry(26, 16, 9, 3, 1.4), mBody, 0, 0, 0, g).position.set(T - 30, 112, -302); g.visible = false; return g;
 });
 
 let os, focus = 'all', spin = 0, first = true; const on = { con: 1, pad: 1, tv: 1, desk: 1 }, FOCI = ['all', 'con', 'pad', 'tv'], views = {}, shade = [3, 1.6], c = new THREE.Vector3();
@@ -147,7 +141,7 @@ const cfg = {
     for (const n in on) { on[n] += (want[n] - on[n]) * k; if (Math.abs(want[n] - on[n]) < .002) on[n] = +want[n]; } const size = (o, s) => { o.visible = s > .01; o.scale.setScalar(Math.max(.001, s)); }; size(pivot, on.con); size(pad, on.pad); size(tv, on.tv); const up = Math.max(0, 1 - v * 4); size(stand, on.con * up); ground.visible = on.desk > .02; ground.material.opacity = .32 * on.desk; size(prop, on.desk * on.pad);
     const L = i => LAY[i], d = on.desk, P = [0, 1, 2].map(i => mix(L(0).pad[i], L(1).pad[i], v)), sh = os.st.rumble > .02 ? os.st.rumble * .7 : 0; pad.position.set(P[0] + Math.sin(t * .31) * sh, mix(P[1] + 60, P[1], d), P[2] + Math.sin(t * .37) * sh); pad.rotation.set(TILT * d, -.1 * d, 0); prop.position.set(P[0], 0, P[2] - 34);
     const still = i => d > .995 && Math.abs(v - i) < .004; leads.forEach((g, i) => { g.visible = still(i); plugs[i].visible = still(i); }); stub.visible = !still(0) && !still(1);
-    const spot = (o, x, z, w, h, a) => { o.visible = a > .02; o.material.opacity = a; o.position.set(x, .5, z); o.scale.set(w, h, 1); }; spot(bTv, tv.position.x, -160, 520, 480, d); spot(bCon, pivot.position.x, pivot.position.z, mix(270, 420, v), 300, d); spot(bPad, P[0], P[2] - 8, 230, 150, d * .8);
+    spot(bTv, tv.position.x, -160, 520, 480, d); spot(bCon, pivot.position.x, pivot.position.z, mix(270, 420, v), 300, d); spot(bPad, P[0], P[2] - 8, 230, 150, d * .8);
     // 鏡頭對準目前要看的東西
     const M = { all: [mix(L(0).mid[0], L(1).mid[0], v), mix(158, 152, v), 60, mix(178, 176, v), mix(310, 372, v)], con: [pivot.position.x, mix(155, 41, v), pivot.position.z, mix(172, 92, v), mix(130, 172, v)], pad: [P[0], P[1] + 60, P[2], 62, 90], tv: [tv.position.x, 162, tv.position.z, 160, 198] }[focus]; const q = this.at ? k : 1; if (!this.at) this.at = [...M]; this.at = this.at.map((a, i) => Math.abs(M[i] - a) < .01 ? M[i] : a + (M[i] - a) * q); world.position.set(-this.at[0], -this.at[1], -this.at[2]); this.half = this.at[3]; this.wide = this.at[4]; const S = { all: [3, 2], con: [mix(3.2, 6.4, v), mix(2.7, .9, v)], pad: [3.2, .85], tv: [7.6, 2.8] }[focus]; shade.forEach((a, i) => { shade[i] = Math.max(.001, a + (S[i] * (1 - d) - a) * k); });
     // 零件狀態

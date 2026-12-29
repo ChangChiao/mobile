@@ -3,8 +3,8 @@ import * as A from './audio.js';
 export const GW = 400, GH = 300, FONT = '"Avenir Next","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function txt(g, s, x, y, { size = 14, align = 'left', color = '#fff', bold, max } = {}) { g.font = `${bold ? 700 : 500} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillText(s, x + 1, y + 1, max); g.fillStyle = color; g.fillText(s, x, y, max); }
-const box = (g, x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, poly = (g, p, f) => { g.fillStyle = f; g.beginPath(); for (const q of p) g.lineTo(q[0], q[1]); g.fill(); };
-const vgrad = (g, y0, y1, ...c) => { const q = g.createLinearGradient(0, y0, 0, y1); c.forEach((k, i) => q.addColorStop(i / (c.length - 1), k)); return q; };
+export const box = (g, x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, poly = (g, p, f) => { g.fillStyle = f; g.beginPath(); for (const q of p) g.lineTo(q[0], q[1]); g.fill(); };
+export const vgrad = (g, y0, y1, ...c) => { const q = g.createLinearGradient(0, y0, 0, y1); c.forEach((k, i) => q.addColorStop(i / (c.length - 1), k)); return q; };
 export const clock = s => `${s / 60 | 0}:${(s % 60).toFixed(2).padStart(5, '0')}`;
 
 // ---------- 霧港飛車 ----------
