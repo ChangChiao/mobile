@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden}
 body{font:14px/1.5 "Avenir Next","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);
 background:radial-gradient(ellipse 70% 75% at 50% 42%,var(--bg1),var(--bg2));}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none}
-aside{position:fixed;right:40px;top:50%;transform:translateY(-50%);width:180px;display:grid;gap:22px}
+aside{position:fixed;right:40px;top:50%;transform:translateY(-50%);width:200px;display:grid;gap:22px}
 aside h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 button,.model{font:inherit;text-decoration:none;color:var(--ink);background:rgba(255,255,255,.42);border:0;border-radius:7px;padding:7px 12px;cursor:pointer;white-space:nowrap}
@@ -37,14 +37,14 @@ aside h2{display:none}aside .row{justify-content:center}button,.model{padding:6p
 <dt>拖曳</dt><dd>轉動手機</dd><dt>滾輪</dt><dd>縮放</dd>
 <dt>方向鍵</dt><dd>導覽鍵</dd><dt>Enter</dt><dd>中央確認鍵</dd>
 <dt>Q / W</dt><dd>左、右軟鍵</dd>{{KEYS}}<dt>⌫</dt><dd>C 清除鍵</dd>
-<dt>0–9 * #</dt><dd>數字鍵</dd><dt>+ / −</dt><dd>音量鍵</dd><dt>空白鍵</dt><dd>快門</dd><dt>L</dt><dd>鏡頭滑蓋</dd>
+<dt>0–9 * #</dt><dd>數字鍵</dd><dt>+ / −</dt><dd>音量鍵</dd><dt>空白鍵</dt><dd>快門</dd><dt>L</dt><dd>{{COVER}}</dd>
 </dl>
 <aside>
 <div><h2>機型</h2><div class="row">{{MODELS}}</div></div>
 <div><h2>機身顏色</h2><div class="row" id="colors"></div></div>
 <div><h2>視角</h2><div class="row" id="views">
 <button data-v="front">正面</button><button data-v="back">背面</button><button data-v="left">左側</button><button data-v="right">右側</button></div></div>
-<div><h2>動作</h2><div class="row"><button id="cover">開關鏡頭蓋</button><button id="ring">模擬來電</button></div></div>
+<div><h2>動作</h2><div class="row"><button id="cover">開關{{COVER}}</button><button id="ring">模擬來電</button></div></div>
 </aside>
 <div id="err">這個瀏覽器無法啟用 WebGL，請開啟硬體加速或換一個瀏覽器。</div>
 <script>/*BUNDLE*/</script>

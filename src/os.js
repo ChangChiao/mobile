@@ -17,7 +17,7 @@ export function createOS(spec, hw) {
   const save = (k, v) => { try { localStorage.setItem(spec.id + '.' + k, JSON.stringify(v)); } catch { /* 私密模式 */ } };
   let c, now = 0, power = 'boot', bootAt = 0, lastKey = 0, locked = false, toast = null, torch = false, alarmFired = '';
   let stack = [];
-  const st = { theme: load('theme', 0), ring: load('ring', 0), alarm: load('alarm', null), best: load('best', 0), best2: load('best2', 0), wall: null };
+  const st = { theme: load('theme', spec.theme || 0), ring: load('ring', 0), alarm: load('alarm', null), best: load('best', 0), best2: load('best2', 0), best3: load('best3', 0), wall: null };
   const photos = [];
   const contacts = [['小安', '0900-000-123'], ['老家', '02-5550-0147'], ['阿哲', '0900-000-456'], ['美術社', '02-5550-0188'], ['語音信箱', '123']];
   const inbox = [
@@ -43,6 +43,12 @@ export function createOS(spec, hw) {
   const rect = (x, y, w, h, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
   const grad = (y0, y1, ...cs) => { const g = c.createLinearGradient(0, y0, 0, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
 
+  function hills(t) { // 原創桌布：層層起伏的彩色緞帶與光斑
+    rect(0, 0, W, H, grad(0, H, t.hi, t.b, t.a)); c.save();
+    for (let i = 0; i < 5; i++) { c.globalAlpha = .1; c.fillStyle = '#fff'; c.beginPath(); c.arc(30 + i * 34 + 6 * Math.sin(now * .0003 + i), 60 + 26 * Math.sin(i * 2.1 + now * .0002), 10 + i * 5 % 17, 0, 7); c.fill(); }
+    for (let i = 0; i < 4; i++) { c.globalAlpha = .5; c.fillStyle = i % 2 ? t.sel : t.a; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 4) c.lineTo(x, 112 + i * 24 + Math.sin(x * .026 + i * 1.7 + now * .00025 * (i + 1)) * (17 - i * 2)); c.lineTo(W, H); c.fill(); }
+    c.restore();
+  }
   function iris(t) { // 原創桌布：緩慢旋轉的半透明葉片
     rect(0, 0, W, H, grad(0, H, t.b, t.a)); c.save(); c.translate(92, 112); c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) {
@@ -53,7 +59,7 @@ export function createOS(spec, hw) {
   }
   function wallpaper() {
     if (st.wall) { c.drawImage(st.wall, 0, 0, W, H); return; }
-    const t = T(); rect(0, 0, W, H, t.a); if (spec.wall === 'iris') return iris(t);
+    const t = T(); rect(0, 0, W, H, t.a); if (spec.wall === 'iris') return iris(t); if (spec.wall === 'hills') return hills(t);
     c.save(); c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 5; i++) {
       const p = i * .55 + now * .00012, g = c.createLinearGradient(30 + i * 22, 0, 120 + i * 14, 0);
@@ -152,7 +158,7 @@ export function createOS(spec, hw) {
 
   // ---------- 待機與主選單 ----------
   const standby = {
-    soft: spec.a200 ? ['媒體', '功能表', '通話'] : ['通話記錄', '', '功能表'],
+    soft: spec.slider ? ['捷徑', '功能表', '通訊錄'] : spec.a200 ? ['媒體', '功能表', '通話'] : ['通話記錄', '', '功能表'],
     draw() {
       wallpaper(); status(); const d = new Date();
       txt('Retro 電信', 88, 34, { size: 15, align: 'center', bold: 1 });
@@ -160,7 +166,7 @@ export function createOS(spec, hw) {
       if (locked) txt('鍵盤已鎖定', 88, 100, { align: 'center' });
     },
     key(k) {
-      if (/^[0-9*#]$/.test(k)) push(dialer(k)); else if (k === 'ok') push(menu()); else if (k === 's1') push(spec.a200 ? media() : callLog()); else if (k === 's2') push(spec.a200 ? callLog() : menu());
+      if (/^[0-9*#]$/.test(k)) push(dialer(k)); else if (k === 'ok') push(menu()); else if (k === 's1') push(spec.slider ? quick() : spec.a200 ? media() : callLog()); else if (k === 's2') push(spec.slider ? phonebook() : spec.a200 ? callLog() : menu());
       else if (k === 'up') push(calendar()); else if (k === 'down') push(phonebook()); else if (k === 'left') push(messages()); else if (k === 'right') push(player());
     },
   };
@@ -188,7 +194,7 @@ export function createOS(spec, hw) {
   // ---------- 通話 ----------
   function dialer(n) {
     return {
-      typing: true, soft: ['撥號', '', '儲存'],
+      typing: true, clear: true, soft: ['撥號', '', '儲存'],
       draw() { frame('撥號'); const L = n.length > 11 ? [n.slice(0, -11).slice(-11), n.slice(-11)] : [n]; L.forEach((l, i) => txt(l, 168, 90 + i * 28, { size: 24, align: 'right' })); },
       key(k) {
         if (/^[0-9*#]$/.test(k)) { if (n.length < 22) n += k; } else if (k === 'c') { n = n.slice(0, -1); if (!n) pop(); }
@@ -202,6 +208,7 @@ export function createOS(spec, hw) {
     log.unshift({ who, num, dir: incoming ? '來電' : '撥出', t: hm(new Date()) });
     const hang = () => { if (state === 'end') return; A.stop(); if (state === 'in') log[0].dir = '未接'; state = 'end'; ended = now; A.tone(420, .18); };
     const self = {
+      get ringing() { return state === 'in'; },
       get soft() { return state === 'in' ? ['接聽', '', '拒接'] : state === 'end' ? null : ['', '結束通話', '']; },
       enter() { if (incoming) A.play(st.ring); }, leave() { A.stop(); },
       draw() {
@@ -233,7 +240,7 @@ export function createOS(spec, hw) {
     let s = '', up = true, lk = '', li = 0, lt = 0;
     const send = who => { sent.unshift({ from: who, text: s, t: hm(new Date()) }); pop(); if (!to) pop(); say('訊息已傳送'); A.tone(880, .1); setTimeout(() => receive(who), 7000); };
     return {
-      soft: ['傳送', '', ''],
+      get clear() { return !!s; }, soft: ['傳送', '', ''],
       draw() {
         frame(to ? '給 ' + to : '撰寫訊息'); rect(5, 43, 166, 136, 'rgba(255,255,255,.93)', 2); const L = wrap(s + (now % 900 < 500 ? '|' : ' '), 154, 13);
         L.slice(-7).forEach((l, i) => txt(l, 10, 55 + i * 18, { size: 13, color: '#111' })); txt(up ? 'Abc' : 'abc', 8, 190, { size: 10 }); txt(160 - s.length, 168, 190, { size: 10, align: 'right' });
@@ -277,7 +284,7 @@ export function createOS(spec, hw) {
   function camera() {
     let z = 1, flash = false, shot = 0, focus = -1e4, taking = false, open = true;
     const self = {
-      cam: true, get soft() { return [video ? '示範景' : '真實鏡頭', '', flash ? '燈：開' : '燈：關']; },
+      cam: true, get soft() { return [video ? '示範景' : '真實鏡頭', '', spec.noLed ? '' : flash ? '燈：開' : '燈：關']; },
       enter() { hw.cover(true); }, leave() { open = false; stopCam(); hw.cover(false); hw.light(torch); },
       draw() {
         view(c, z); const f = now - focus, r = f < 350 ? 26 - f / 35 : 16; c.strokeStyle = f > 350 && f < 1200 ? '#7dff7a' : '#fff'; c.lineWidth = 1.4;
@@ -287,7 +294,7 @@ export function createOS(spec, hw) {
       },
       key(k) {
         if (k === 'up' || k === 'v+') z = Math.min(2.5, z + .25); else if (k === 'down' || k === 'v-') z = Math.max(1, z - .25);
-        else if (k === 's2') { flash = !flash; hw.light(flash || torch); }
+        else if (k === 's2' && !spec.noLed) { flash = !flash; hw.light(flash || torch); }
         else if (k === 's1') {
           if (video) return stopCam(); if (!navigator.mediaDevices) return say('無法使用真實鏡頭');
           navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(s => {
@@ -313,7 +320,7 @@ export function createOS(spec, hw) {
   function player() {
     let i = 0, paused = 0; const go = (from = 0) => A.play(i, { from, loop: false, end: () => { i = (i + 1) % A.TUNES.length; go(); } });
     return {
-      get soft() { return ['', A.playing() < 0 ? '播放' : '暫停', '']; }, leave: () => A.stop(),
+      isPlayer: true, get soft() { return ['', A.playing() < 0 ? '播放' : '暫停', '']; }, leave: () => A.stop(),
       draw() {
         frame('播放器'); const t = A.TUNES[i], on = A.playing() >= 0, p = on ? A.position() : paused;
         for (let n = 0; n < 22; n++) { const h = on ? 6 + 46 * Math.abs(Math.sin(now * .004 + n * 1.7) * Math.sin(now * .0023 + n)) : 3; rect(12 + n * 7, 118 - h, 5, h, grad(60, 118, T().hi, T().sel), 1); }
@@ -344,7 +351,7 @@ export function createOS(spec, hw) {
   const web = () => page('網際網路', '歡迎來到口袋入口網\n\n今日天氣：多雲，適合拍照\n小提醒：滑開背面鏡頭蓋會直接啟動相機。\n\n連線方式：EDGE\n本頁為離線示範內容。');
 
   // ---------- 原創小遊戲：潛海拾光 ----------
-  const fun = () => list('娛樂', [{ id: 'orbit', label: '雙軌流星', value: () => '最佳 ' + st.best2, go: () => push(orbit()) }, { id: 'dive', label: '潛海拾光', value: () => '最佳 ' + st.best, go: () => push(game()) }].filter(g => spec.games.includes(g.id)));
+  const fun = () => list('娛樂', [{ id: 'umbrella', label: '三色雨傘', value: () => '最佳 ' + st.best3, go: () => push(umbrella()) }, { id: 'orbit', label: '雙軌流星', value: () => '最佳 ' + st.best2, go: () => push(orbit()) }, { id: 'dive', label: '潛海拾光', value: () => '最佳 ' + st.best, go: () => push(game()) }].filter(g => spec.games.includes(g.id)));
   function game() {
     let p, orbs, jelly, air, score, over, last, dx = 0, dy = 0; const R = (a, b) => a + Math.random() * (b - a), orb = () => ({ x: R(12, 164), y: R(80, 190) });
     const init = () => { p = { x: 88, y: 50, vx: 0, vy: 0, f: 1 }; orbs = [orb(), orb(), orb()]; jelly = [0, 1].map(() => ({ x: R(0, W), y: R(90, 180), v: R(12, 22), s: R(0, 6) })); air = 100; score = 0; over = false; last = now; dx = dy = 0; };
@@ -397,6 +404,38 @@ export function createOS(spec, hw) {
     };
   }
 
+  // ---------- 原創小遊戲：三色雨傘 ----------
+  function umbrella() {
+    const COL = ['#ff5a4f', '#ffd23f', '#3fb4ff']; let x, dx, col, drops, score, hp, over, last, next, fx;
+    const init = () => { x = 88; dx = 0; col = 0; drops = []; score = 0; hp = 3; over = false; last = now; next = now + 400; fx = []; };
+    return {
+      enter: init, get soft() { return over ? ['再玩', '', ''] : ['', '換色', '']; },
+      draw() {
+        const dt = Math.min(.05, (now - last) / 1000), gy = H - 22, uy = gy - 34; last = now;
+        if (!over) {
+          x = Math.max(20, Math.min(156, x + dx * 95 * dt));
+          if (now > next) { drops.push({ x: 14 + Math.random() * 148, y: -8, k: Math.random() * 3 | 0, v: 44 + Math.min(60, score * 2) + Math.random() * 14 }); next = now + Math.max(520, 1350 - score * 28); }
+          drops = drops.filter(d => {
+            d.y += d.v * dt;
+            if (d.y > uy - 14 && d.y < uy + 4 && Math.abs(d.x - x) < 21) { const ok = d.k === col; fx.push({ x: d.x, y: d.y, c: COL[d.k], t: now }); if (ok) { score++; A.tone(660 + d.k * 160, .08, { type: 'triangle' }); } else { hp--; A.tone(150, .2, { type: 'triangle' }); } return false; }
+            return d.y < gy; // 沒接到只是落地，不扣分
+          });
+          if (hp <= 0) { over = true; if (score > st.best3) { st.best3 = score; save('best3', score); } }
+        }
+        rect(0, 0, W, H, grad(0, H, '#46587a', '#8fa3b8', '#c9cfcf')); for (const [a, b, s] of [[30, 26, 1], [92, 18, 1.4], [150, 30, 1.1]]) { c.fillStyle = 'rgba(240,244,250,.75)'; c.beginPath(); c.ellipse(a, b, 24 * s, 8 * s, 0, 0, 7); c.ellipse(a - 8, b - 6, 11 * s, 9 * s, 0, 0, 7); c.fill(); }
+        rect(0, gy, W, H - gy, '#4d5a55'); for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(200,220,235,.35)'; c.beginPath(); c.ellipse(18 + i * 37, gy + 8, 12, 2.4, 0, 0, 7); c.fill(); }
+        for (const d of drops) { c.fillStyle = COL[d.k]; c.beginPath(); c.moveTo(d.x, d.y - 9); c.quadraticCurveTo(d.x + 7, d.y + 1, d.x, d.y + 5); c.quadraticCurveTo(d.x - 7, d.y + 1, d.x, d.y - 9); c.fill(); rect(d.x - 2, d.y - 1, 1.6, 2.6, 'rgba(255,255,255,.7)', 1); }
+        fx = fx.filter(f => now - f.t < 350); for (const f of fx) { const q = (now - f.t) / 350; c.globalAlpha = 1 - q; c.strokeStyle = f.c; c.lineWidth = 2; c.beginPath(); c.arc(f.x, f.y, 4 + q * 14, Math.PI, 0); c.stroke(); c.globalAlpha = 1; }
+        const step = dx && !over ? Math.sin(now * .016) * 4 : 0; c.lineCap = 'round'; c.strokeStyle = '#2b2f3a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, gy - 9); c.lineTo(x - 3 + step, gy); c.moveTo(x, gy - 9); c.lineTo(x + 3 - step, gy); c.stroke();
+        rect(x - 5, gy - 21, 10, 13, '#f4f0e6', 4); c.fillStyle = '#e9b98f'; c.beginPath(); c.arc(x, gy - 25, 5, 0, 7); c.fill(); c.strokeStyle = '#5a4632'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 6, gy - 14); c.lineTo(x + 6, uy - 12); c.stroke();
+        c.fillStyle = COL[col]; c.beginPath(); c.arc(x, uy, 22, Math.PI, 0); for (let i = 3; i >= 0; i--) c.quadraticCurveTo(x - 22 + i * 11 + 5.5, uy - 6, x - 22 + i * 11, uy); c.fill(); c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1; for (const q of [-11, 0, 11]) { c.beginPath(); c.moveTo(x, uy - 22); c.quadraticCurveTo(x + q, uy - 14, x + q, uy - 2); c.stroke(); }
+        txt('接住 ' + score, 6, 12, { bold: 1 }); for (let i = 0; i < hp; i++) { c.fillStyle = '#fff'; c.beginPath(); c.arc(168 - i * 11, 12, 3.5, 0, 7); c.fill(); }
+        if (over) { rect(14, 78, 148, 64, 'rgba(0,0,0,.76)', 5); txt('被淋濕了', 88, 98, { size: 15, align: 'center', bold: 1 }); txt(`接住 ${score}　最佳 ${st.best3}`, 88, 122, { align: 'center' }); } else if (!score) txt('左右移動，中央鍵換傘色接同色雨', 88, 52, { size: 10, align: 'center' });
+      },
+      key(k) { if (over) { if (k === 's1' || k === 'ok') init(); } else if (k === 'left' || k === '4') dx = -1; else if (k === 'right' || k === '6') dx = 1; else if (k === 'down' || k === '8') dx = 0; else if (k === 'ok' || k === 'up' || k === '5') col = (col + 1) % 3; },
+    };
+  }
+
   // ---------- 工具 ----------
   function calendar() {
     const d = new Date(); d.setDate(1);
@@ -430,7 +469,8 @@ export function createOS(spec, hw) {
     return { get soft() { return ['儲存', '', st.alarm ? '關閉' : '']; }, draw() { frame('鬧鐘'); v.forEach((n, k) => { if (k === i) rect(28 + k * 64, 78, 56, 48, T().sel, 4); txt(pad(n), 56 + k * 64, 103, { size: 36, align: 'center' }); }); txt(':', 88, 100, { size: 32, align: 'center' }); txt(st.alarm ? '已設定 ' + st.alarm.map(pad).join(':') : '尚未設定', 88, 152, { align: 'center' }); }, key(k) { if (k === 'left' || k === 'right') i ^= 1; else if (k === 'up' || k === 'down') { const m = i ? 60 : 24; v[i] = (v[i] + (k === 'up' ? 1 : m - 1)) % m; } else if (/^\d$/.test(k)) { const n = v[i] % 10 * 10 + +k; v[i] = n < (i ? 60 : 24) ? n : +k; } else if (k === 's1' || k === 'ok') { set([...v]); pop(); say('鬧鐘已設定'); } else if (k === 's2') { set(null); say('鬧鐘已關閉'); } } };
   }
   const setTorch = v => { torch = v; hw.light(v); };
-  const tools = () => list('管理工具', [{ label: '鬧鐘', value: () => st.alarm ? st.alarm.map(pad).join(':') : '關', go: () => push(alarm()) }, { label: '行事曆', go: () => push(calendar()) }, { label: '計算機', go: () => push(calc()) }, { label: '碼錶', go: () => push(stopwatch()) }, { label: '手電筒', value: () => torch ? '開' : '關', go: () => { setTorch(!torch); say(torch ? '背面 LED 已點亮' : 'LED 已關閉'); } }]);
+  const quick = () => list('快速選單', [{ label: '撰寫訊息', go: () => push(compose()) }, { label: '鬧鐘', go: () => push(alarm()) }, ...spec.noLed ? [{ label: '通話記錄', go: () => push(callLog()) }] : [{ label: '手電筒', value: () => torch ? '開' : '關', go: () => setTorch(!torch) }], { label: '計算機', go: () => push(calc()) }]);
+  const tools = () => list('管理工具', [{ label: '鬧鐘', value: () => st.alarm ? st.alarm.map(pad).join(':') : '關', go: () => push(alarm()) }, { label: '行事曆', go: () => push(calendar()) }, { label: '計算機', go: () => push(calc()) }, { label: '碼錶', go: () => push(stopwatch()) }, { label: '手電筒', value: () => torch ? '開' : '關', go: () => { setTorch(!torch); say(torch ? '背面 LED 已點亮' : 'LED 已關閉'); } }].filter(e => !spec.noLed || e.label !== '手電筒'));
   const settings = () => list('設定', [
     { label: '佈景主題', value: () => T().name, go: () => { st.theme = (st.theme + 1) % THEMES.length; st.wall = null; save('theme', st.theme); } },
     { label: '鈴聲', value: () => A.TUNES[st.ring].name, go: () => push(ringtones()) },
@@ -441,7 +481,7 @@ export function createOS(spec, hw) {
   ]);
 
   // C510 這類沒有返回鍵的機型：右軟鍵空著時就是「返回」
-  const softOf = s => { const a = s.soft; return !a || !spec.a200 || s === standby || s.modal ? a : [a[0], a[1], a[2] || '返回']; };
+  const softOf = s => { const a = s.soft; return !a || !spec.a200 || s === standby || s.modal ? a : [a[0], a[1], spec.noC && s.clear ? '清除' : a[2] || '返回']; };
   function setPower(on) { while (stack.length) { const s = stack.pop(); s.leave && s.leave(); } stack = [standby]; A.stop(); setTorch(false); locked = false; toast = null; power = on ? 'boot' : 'off'; bootAt = lastKey = now; }
   setPower(true);
 
@@ -449,6 +489,8 @@ export function createOS(spec, hw) {
   return {
     get power() { return power; }, get screen() { return top(); }, photos,
     lit: () => power !== 'off' && now - lastKey < 30000,
+    slideOpened() { lastKey = now; const s = top(); if (power === 'on' && s.modal && s.ringing) s.key('call'); },
+    slideClosed() { lastKey = now; const s = top(); if (power === 'on' && s.modal && !s.ringing) s.key('back'); },
     coverOpened() { if (power !== 'on' || top().modal) return; if (!top().cam) { locked = false; home(); push(camera()); } },
     coverClosed() { const s = stack.find(s => s.cam); s && remove(s); },
     incoming() { if (power !== 'on' || stack.some(s => s.modal)) return; const e = contacts[Math.random() * Math.min(4, contacts.length) | 0] || ['', '0900-000-123']; lastKey = now; call(e[1], true); },
@@ -463,14 +505,16 @@ export function createOS(spec, hw) {
       if (k[0] === 'v' && !s.cam) { A.vol.v = Math.max(0, Math.min(8, A.vol.v + (k === 'v+' ? 1 : -1))); say('音量 ' + A.vol.v); if (!s.modal) return; }
       if (k === 'end') return s.modal ? s.key('back') : home();
       if (!s.modal && s !== standby && spec.a200) {
+        if (k === 's2' && spec.noC && s.clear) return s.key('c');
         const own = s.soft && s.soft[2];
         if ((k === 's2' && !own) || (k === 'c' && own && !s.typing)) return pop();
       }
       if (k === 'call' && !s.modal) return s.typing ? s.key('s1') : s.callable ? s.key(k) : push(callLog());
       if (!s.modal) {
+        if (k === 'music') return s.isPlayer ? s.key('ok') : push(player());
         if (k === 'back') return pop();
         if (k === 'web') return s === standby ? push(web()) : home();
-        if (k === 'act') return push(list('快速選單', [{ label: '撰寫訊息', go: () => push(compose()) }, { label: '鬧鐘', go: () => push(alarm()) }, { label: '手電筒', value: () => torch ? '開' : '關', go: () => setTorch(!torch) }, { label: '計算機', go: () => push(calc()) }]));
+        if (k === 'act') return push(quick());
         if (k === 'cam' && !s.cam) { home(); return push(camera()); }
       }
       s.key(k);

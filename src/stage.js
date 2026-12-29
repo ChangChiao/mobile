@@ -37,11 +37,11 @@ export const decal = (t, w, h, z, m = {}) => { const o = mesh(new THREE.PlaneGeo
 
 // ---------- 螢幕與光暈 ----------
 const K = 4;
-export function addScreen(w, h, y, z, H, gw = w + 1.6, gh = h + 1.45) { // 點亮的面板 + 只疊加反射的玻璃
+export function addScreen(w, h, y, z, H, gw = w + 1.6, gh = h + 1.45, p = phone) { // 點亮的面板 + 只疊加反射的玻璃
   const el = document.createElement('canvas'); el.width = W * K; el.height = H * K;
   const t = new THREE.CanvasTexture(el); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
-  mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, y, z).receiveShadow = false;
-  const o = mesh(new THREE.PlaneGeometry(gw, gh), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, y, z + .07); o.castShadow = o.receiveShadow = false;
+  mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, y, z, p).receiveShadow = false;
+  const o = mesh(new THREE.PlaneGeometry(gw, gh), phys({ color: 0, roughness: .05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .8 }), 0, y, z + .07, p); o.castShadow = o.receiveShadow = false;
   return { g: el.getContext('2d'), t, H };
 }
 export function makeGlow(parent, x, y, z) {
@@ -55,13 +55,13 @@ export const key = (o, id, group) => { o.userData.key = id; o.userData.mover = g
 // ---------- 背景柔影 ----------
 const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)'; g.fillStyle = 'rgba(15,20,26,.75)'; g.beginPath(); g.roundRect(36, 40, 56, 112, 12); g.fill(); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(105, 175), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); o.position.set(5, -9, -70); o.renderOrder = -1; scene.add(o); return o; })();
 
-/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, moveCover(0..1), half(機身半高), split, keymap, travel */
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), split, keymap, travel */
 export function start(cfg) {
   // ---------- 狀態與系統 ----------
   let coverT = 0, coverV = 0;
-  const os = createOS(cfg.spec, { cover: v => setCover(v), light: v => { cfg.led.emissiveIntensity = v ? 6 : 0; cfg.glow.visible = v; } });
+  const os = createOS(cfg.spec, { cover: v => { if (!cfg.slider) setCover(v); }, light: v => { if (!cfg.led) return; cfg.led.emissiveIntensity = v ? 6 : 0; cfg.glow.visible = v; } });
   function setCover(v) { if (!!coverT === !!v) return; coverT = v ? 1 : 0; A.slide(); }
-  const toggleCover = () => { const v = !coverT; setCover(v); v ? os.coverOpened() : os.coverClosed(); };
+  const toggleCover = () => { const v = !coverT; setCover(v); if (cfg.slider) v ? os.slideOpened() : os.slideClosed(); else v ? os.coverOpened() : os.coverClosed(); };
   const KEY = cfg.spec.id + '.body', box = $('#colors');
   for (const [n, C] of Object.entries(cfg.colors)) { const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = n; b.style.background = C.swatch; b.setAttribute('aria-label', C.label); b.onclick = () => { setColor(n); try { localStorage.setItem(KEY, n); } catch { /* 忽略 */ } }; box.append(b); }
   let C;
@@ -94,6 +94,7 @@ export function start(cfg) {
   let long;
   function press(id, m = objFor(id)) {
     if (id === 'cover') return toggleCover();
+    if (cfg.slider && !coverT && /^[0-9*#]$/.test(id)) setCover(true); // 數字鍵藏在滑蓋下，先推開
     if (m && m !== cfg.cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); clearTimeout(long); long = setTimeout(() => os.longKey(id), 900);
   }
   const release = () => { clearTimeout(long); for (const o of hits) o.userData.mover.userData.p = 0; };
@@ -119,7 +120,7 @@ export function start(cfg) {
   });
   addEventListener('keyup', release); addEventListener('blur', release);
   document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
-  $('#cover').onclick = () => { setView('back'); toggleCover(); }; $('#ring').onclick = () => { setView('front'); os.incoming(); };
+  $('#cover').onclick = () => { setView(cfg.slider ? 'front' : 'back'); toggleCover(); }; $('#ring').onclick = () => { setView('front'); os.incoming(); };
 
   // ---------- 迴圈 ----------
   function resize() {
@@ -131,8 +132,8 @@ export function start(cfg) {
   renderer.setAnimationLoop(t => {
     const dt = Math.min(.05, (t - prev) / 1000); prev = t; const e = 1 - Math.exp(-dt * (calm ? 60 : drag ? 22 : 6));
     ry += (ty - ry) * e; rx += (tx - rx) * e; zoom += (tz - zoom) * (1 - Math.exp(-dt * 10)); phone.rotation.set(rx, ry, 0);
-    const fit = innerWidth <= 900 ? 1.32 : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max(cfg.half * fit / half, 26 * 1.15 / half / cam.aspect) / zoom + 7;
-    shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
+    const fit = innerWidth <= 900 ? 1.32 : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, 26 * 1.15 / half / cam.aspect) / zoom + 7;
+    shadow.scale.y = 1 + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover(coverV);
     for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id === 'vol') o.position.x -= u.v * .35; else if (id === 'power') o.position.y -= u.v * .3; else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
     cfg.light(os.lit(), C);
