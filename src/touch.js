@@ -1,13 +1,15 @@
-// 原創觸控系統「拾光桌面」：邏輯解析度 320 x 480。介面、圖示、桌布與遊戲皆為自行設計，未沿用任何既有手機介面。
+// 原創觸控系統，有「拾光桌面」（海岸）與「極光口袋」（spec.skin = 'aurora'）兩種外觀：邏輯解析度 320 x 480。介面、圖示、桌布與遊戲皆為自行設計，未沿用任何既有手機介面。
 import * as A from './audio.js';
 
 export const TW = 320, TH = 480;
 const FONT = '"Avenir Next","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-const INK = '#13282d', SAND = '#f4e9d6', TEAL = '#12565c', CORAL = '#ee6a4d', SUN = '#ffc65c', PALE = '#e5d6bb';
+const COAST = { INK: '#13282d', SAND: '#f4e9d6', TEAL: '#12565c', CORAL: '#ee6a4d', SUN: '#ffc65c', PALE: '#e5d6bb', CARD: '#fffaf0', KEYD: '#bfae8d', KEYB: '#d8c9ac', DUSK: '#d9774a', DEEP: '#0d3238' };
+const AURORA = { INK: '#1b2036', SAND: '#eceff6', TEAL: '#33407f', CORAL: '#cf3f74', SUN: '#86e6c3', PALE: '#d3d9e8', CARD: '#ffffff', KEYD: '#b3bcd3', KEYB: '#c9d0e1', DUSK: '#7d3a7c', DEEP: '#12183a' };
 const pad = n => String(n).padStart(2, '0'), hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes()), ms = s => pad(s / 60 | 0) + ':' + pad(s % 60 | 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WEEK = '日一二三四五六';
 
 export function createTouch(spec, hw) {
+  const AU = spec.skin === 'aurora', { INK, SAND, TEAL, CORAL, SUN, PALE, CARD, KEYD, KEYB, DUSK, DEEP } = AU ? AURORA : COAST;
   let c, now = 0, power = 'boot', bootAt = 0, lastTouch = 0, zones = [], stack = [], toast = null, torch = false, shade = 0, shadeTo = 0, P = null, wall = null, locked = true, lockY = 0;
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(spec.id + '.' + k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(spec.id + '.' + k, JSON.stringify(v)); } catch { /* 私密模式 */ } };
   const st = { ring: load('ring', 1), best: load('best', 0), bright: 1 }, photos = [], log = [];
@@ -38,11 +40,12 @@ export function createTouch(spec, hw) {
     music() { c.arc(-5, 7, 3.6, 0, 7); c.moveTo(-1.4, 7); c.lineTo(-1.4, -10); c.quadraticCurveTo(4, -9, 8, -2); }, calc() { c.moveTo(-9, -5); c.lineTo(-2, -5); c.moveTo(-5.5, -8.5); c.lineTo(-5.5, -1.5); c.moveTo(3, -5); c.lineTo(10, -5); c.moveTo(-8, 3); c.lineTo(-3, 9); c.moveTo(-3, 3); c.lineTo(-8, 9); c.moveTo(3, 4.5); c.lineTo(10, 4.5); c.moveTo(3, 8); c.lineTo(10, 8); },
     timer() { c.moveTo(-8, -10); c.lineTo(8, -10); c.lineTo(1.2, 0); c.lineTo(8, 10); c.lineTo(-8, 10); c.lineTo(-1.2, 0); c.closePath(); c.moveTo(-3, 7); c.lineTo(3, 7); },
     draw() { c.moveTo(-10, 9); c.quadraticCurveTo(-4, 2, 0, 8); c.quadraticCurveTo(4, 13, 10, 7); c.moveTo(-4, 1); c.lineTo(6, -11); c.lineTo(10, -8); c.lineTo(0, 3); c.closePath(); }, boat() { c.moveTo(-11, 4); c.lineTo(11, 4); c.lineTo(6, 10); c.lineTo(-6, 10); c.closePath(); c.moveTo(0, 4); c.lineTo(0, -11); c.lineTo(9, 1); c.lineTo(0, 1); },
+    kite() { c.moveTo(2, -12); c.lineTo(10, -3); c.lineTo(0, 6); c.lineTo(-6, -5); c.closePath(); c.moveTo(2, -12); c.lineTo(0, 6); c.moveTo(-6, -5); c.lineTo(10, -3); c.moveTo(0, 6); c.quadraticCurveTo(-8, 6, -5, 10); c.quadraticCurveTo(-3, 13, -10, 12); },
     tune() { for (const [x, y] of [[-8, 3], [0, -5], [8, 1]]) { c.moveTo(x, -10); c.lineTo(x, y - 2.6); c.moveTo(x + 2.6, y); c.arc(x, y, 2.6, 0, 7); c.moveTo(x, y + 2.6); c.lineTo(x, 10); } }, all() { for (const x of [-7, 0, 7]) for (const y of [-7, 0, 7]) { c.moveTo(x + 1.6, y); c.arc(x, y, 1.6, 0, 7); } },
   };
   const glyph = (id, x, y, k = 1, color = '#fff', lw = 2) => { c.save(); c.translate(x, y); c.scale(k, k); c.beginPath(); G[id](); c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = color; c.stroke(); c.restore(); };
   function pebble(x, y, r, seed, f) { c.fillStyle = f; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI * 2, q = r * (1 + .07 * Math.sin(seed * 3.1 + (i % 8) * 2.3)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q; if (!i) c.moveTo(px, py); else { const b = a - Math.PI / 8, m = r * 1.13; c.quadraticCurveTo(x + Math.cos(b) * m, y + Math.sin(b) * m, px, py); } } c.fill(); }
-  const APPS = [['phone', '電話', '#2f8f6b', () => dialer()], ['chat', '訊息', '#d9774a', () => chatList()], ['people', '聯絡人', '#8a6bb0', () => people()], ['camera', '相機', '#3c6e9e', () => camera()], ['photo', '相簿', '#c25a72', () => gallery()], ['music', '音樂', '#b8892f', () => music()], ['draw', '塗鴉', '#4c8f99', () => sketch()], ['boat', '漣漪小船', '#256d86', () => ripple()], ['calc', '計算機', '#6d7b4a', () => calc()], ['timer', '計時', '#a3573b', () => timer()], ['tune', '設定', '#56636b', () => settings()]];
+  const APPS = [['phone', '電話', '#2f8f6b', () => dialer()], ['chat', '訊息', '#d9774a', () => chatList()], ['people', '聯絡人', '#8a6bb0', () => people()], ['camera', '相機', '#3c6e9e', () => camera()], ['photo', '相簿', '#c25a72', () => gallery()], ['music', '音樂', '#b8892f', () => music()], ['draw', '塗鴉', '#4c8f99', () => sketch()], AU ? ['kite', '雲上風箏', '#256d86', () => kite()] : ['boat', '漣漪小船', '#256d86', () => ripple()], ['calc', '計算機', '#6d7b4a', () => calc()], ['timer', '計時', '#a3573b', () => timer()], ['tune', '設定', '#56636b', () => settings()]];
   const appIcon = (i, x, y) => { const [id, name, col, open] = APPS[i], on = zone(x - 36, y - 32, 72, 78, () => push(open())); pebble(x, y + 2, 26, i, 'rgba(0,0,0,.22)'); pebble(x, y, 26, i, col); if (on) pebble(x, y, 26, i, 'rgba(255,255,255,.3)'); glyph(id, x, y); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 8; txt(name, x, y + 39, { size: 12.5, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent'; };
 
   // ---------- 桌布：隨時間變色的海岸 ----------
@@ -51,7 +54,14 @@ export function createTouch(spec, hw) {
     rect(0, 0, TW, TH, grad(0, 330, ...k)); if (h < 5 || h >= 19) for (let i = 0; i < 40; i++) rect(i * 83 % TW, i * 57 % 240, 1.4, 1.4, `rgba(255,255,255,${.35 + .3 * Math.sin(now * .001 + i)})`);
     [['#4d8c93', 292, 9, .017, .5], ['#2c6f7a', 326, 7, .024, .8], ['#1b5160', 362, 6, .03, 1.1], ['#123a48', 404, 5, .035, 1.5]].forEach(([f, y, a, w, v], i) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, TH); for (let x = 0; x <= TW; x += 5) c.lineTo(x, y - lift * (i + 1) * .1 + Math.sin(x * w + now * .0004 * v + i * 2) * a); c.lineTo(TW, TH); c.fill(); });
   }
-  const backdrop = () => { if (wall) { c.drawImage(wall, 0, 0, TW, TH); rect(0, 0, TW, TH, 'rgba(0,0,0,.12)'); } else coast(); };
+  // 極光：三道緩慢擺動的光幕，深夜最亮
+  function aurora(boost = 0) {
+    rect(0, 0, TW, TH, grad(0, TH, '#0a0f2b', '#1a2a5c', '#2b5a78')); for (let i = 0; i < 46; i++) rect(i * 83 % TW, i * 61 % 330, 1.5, 1.5, `rgba(255,255,255,${.4 + .35 * Math.sin(now * .0012 + i)})`);
+    const h = new Date().getHours(), k = (h < 6 || h >= 18 ? .62 : .46) + boost; c.save(); c.globalCompositeOperation = 'lighter';
+    [['80,235,175', 120, 150, .016, .7, 0], ['90,150,255', 70, 170, .011, .5, 2], ['220,80,180', 170, 120, .02, .9, 4]].forEach(([q, y, d, w, v, o]) => { const f = x => y + Math.sin(x * w + now * .00035 * v + o) * 34 + Math.sin(x * w * 2.7 - now * .0005 + o) * 11, g = c.createLinearGradient(0, y - 40, 0, y + d); g.addColorStop(0, `rgba(${q},0)`); g.addColorStop(.38, `rgba(${q},${k * .75})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(0, f(0)); for (let x = 8; x <= TW; x += 8) c.lineTo(x, f(x)); for (let x = TW; x >= 0; x -= 8) c.lineTo(x, f(x) + d); c.fill(); }); c.restore();
+    [['#16264a', 372, 16, .013, 1], ['#0c1631', 412, 10, .021, 3]].forEach(([f, y, a, w, o]) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, TH); for (let x = 0; x <= TW; x += 6) c.lineTo(x, y + Math.sin(x * w + o) * a); c.lineTo(TW, TH); c.fill(); });
+  }
+  const backdrop = () => { if (wall) { c.drawImage(wall, 0, 0, TW, TH); rect(0, 0, TW, TH, 'rgba(0,0,0,.12)'); } else AU ? aurora() : coast(); };
   function status(dark) {
     const f = dark ? INK : '#fff'; if (!dark) rect(0, 0, TW, 22, 'rgba(8,20,24,.45)');
     txt(hm(new Date()), TW - 6, 11, { size: 13, color: f, align: 'right', bold: 1 }); c.strokeStyle = f; c.lineWidth = 1.2; c.strokeRect(246, 6, 19, 10); rect(248, 8, 12, 6, f); rect(265.5, 9, 2, 4, f); for (let i = 0; i < 4; i++) rect(222 + i * 5, 15 - i * 3, 3, 2 + i * 3, f);
@@ -81,13 +91,19 @@ export function createTouch(spec, hw) {
     swipe(dx) { if (Math.abs(dx) > 45) page = clamp(page + (dx < 0 ? 1 : -1), 0, 1); }, menu: () => push(drawer()),
     draw() {
       backdrop(); const drag = P && P.moved && P.axis === 'x' ? P.dx : 0, to = -page * TW + drag; px += (to - px) * (drag ? 1 : .25); if (Math.abs(to - px) < .5) px = to;
-      c.save(); c.translate(px, 0); const zx = zones.length; sunClock(); [0, 1, 2, 3].forEach((_, i) => { appIcon(3 + i, 44 + i * 77.5, 276); }); [7, 8, 9, 10].forEach((a, i) => appIcon(a, 44 + i * 77.5, 358));
+      c.save(); c.translate(px, 0); const zx = zones.length; if (AU) ringHome(); else { sunClock(); [0, 1, 2, 3].forEach((_, i) => { appIcon(3 + i, 44 + i * 77.5, 276); }); [7, 8, 9, 10].forEach((a, i) => appIcon(a, 44 + i * 77.5, 358)); }
       zones.slice(zx).forEach(z => { z.x += px; }); c.translate(TW, 0); const z2 = zones.length; side(); zones.slice(z2).forEach(z => { z.x += px + TW; }); c.restore();
       for (const i of [0, 1]) { c.fillStyle = i === page ? '#fff' : 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(153 + i * 14, 415, 3, 0, 7); c.fill(); }
       rect(0, 426, TW, 54, 'rgba(10,32,38,.72)'); [[0, 53, '電話'], [null, 160, '全部'], [1, 267, '訊息']].forEach(([a, x, n]) => { const on = zone(x - 50, 426, 100, 54, () => push(a == null ? drawer() : APPS[a][3]())); if (on) rect(x - 48, 429, 96, 48, 'rgba(255,255,255,.14)', 10); glyph(a == null ? 'all' : APPS[a][0], x - 21, 453, .95); txt(n, x, 453.5, { color: '#fff', bold: 1 }); });
       const un = chats.reduce((s, q) => s + q.n, 0); if (un) { c.fillStyle = CORAL; c.beginPath(); c.arc(258, 440, 8, 0, 7); c.fill(); txt(un, 258, 440.5, { size: 11, color: '#fff', align: 'center', bold: 1 }); } status();
     },
   };
+  function ringHome() { // 環形桌面：App 繞著時鐘排一圈，外圈亮點是秒針
+    const cx = 160, cy = 212, d = new Date(), R = 118; c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(cx, cy, 82, 0, 7); c.stroke(); const s = d.getSeconds() + d.getMilliseconds() / 1000, a = s / 30 * Math.PI - Math.PI / 2;
+    c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = SUN; c.beginPath(); c.arc(cx, cy, 82, a - .7, a); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + Math.cos(a) * 82, cy + Math.sin(a) * 82, 4, 0, 7); c.fill();
+    txt(hm(d), cx, cy - 8, { size: 50, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, cx, cy + 30, { size: 14, color: '#fff', align: 'center', bold: 1 });
+    [3, 4, 5, 6, 7, 8, 9, 10].forEach((n, i) => { const q = i / 8 * Math.PI * 2 - Math.PI / 2; appIcon(n, cx + Math.cos(q) * R, cy - 8 + Math.sin(q) * R * 1.12); });
+  }
   function sunClock() { // 日照弧線時鐘：太陽（月亮）沿弧線走過一天
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60, day = h >= 6 && h < 18, p = day ? (h - 6) / 12 : ((h + 6) % 24) / 12, a = Math.PI * (1 + p), cx = 160, cy = 176, r = 118;
     c.lineWidth = 2; c.setLineDash([1, 7]); c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.65)'; c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.stroke(); c.setLineDash([]); c.lineWidth = 3; c.strokeStyle = day ? SUN : '#dfe7f5'; c.beginPath(); c.arc(cx, cy, r, Math.PI, a); c.stroke();
@@ -102,13 +118,20 @@ export function createTouch(spec, hw) {
   const lockScreen = () => ({ // 解鎖：把太陽拖過地平線
     lock: true, down(x, y) { this.hold = Math.hypot(x - 160, y - (392 - lockY)) < 60; }, move(x, y) { if (this.hold) lockY = clamp(392 - y, 0, 230); }, up() { if (lockY > 120) { locked = false; stack = [homeScreen]; A.tone(523, .12, { type: 'triangle' }); A.tone(784, .16, { type: 'triangle', at: .09 }); } this.hold = false; },
     draw() {
-      if (!this.hold && lockY) lockY = lockY < 1 ? 0 : lockY * .82; const y = 392 - lockY; if (wall) backdrop(); else rect(0, 0, TW, TH, grad(0, 340, '#17324a', lockY > 60 ? '#e58d68' : '#6a6f8c', '#ffd49a'));
+      if (!this.hold && lockY) lockY = lockY < 1 ? 0 : lockY * .82; const y = 392 - lockY; if (AU) return starLock(y); if (wall) backdrop(); else rect(0, 0, TW, TH, grad(0, 340, '#17324a', lockY > 60 ? '#e58d68' : '#6a6f8c', '#ffd49a'));
       const g = c.createRadialGradient(160, y, 10, 160, y, 120); g.addColorStop(0, 'rgba(255,220,140,.75)'); g.addColorStop(1, 'transparent'); rect(0, y - 120, TW, 240, g); c.fillStyle = SUN; c.beginPath(); c.arc(160, y, 32, 0, 7); c.fill();
       [['#2c6f7a', 372], ['#1b5160', 404], ['#123a48', 440]].forEach(([f, b], i) => { c.fillStyle = f; c.globalAlpha = i ? 1 : .8; c.beginPath(); c.moveTo(0, TH); for (let x = 0; x <= TW; x += 5) c.lineTo(x, b + Math.sin(x * .028 + now * .0008 + i * 2) * 6); c.lineTo(TW, TH); c.fill(); }); c.globalAlpha = 1;
       status(); const d = new Date(); txt(hm(d), 160, 108, { size: 68, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 158, { size: 16, color: '#fff', align: 'center' });
       c.globalAlpha = .6 + .35 * Math.sin(now * .003); txt('把太陽往上拖，解鎖手機', 160, 455, { size: 15, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1;
     },
   });
+
+  function starLock(y) { // 把星星往上拉，極光隨之變亮
+    if (wall) backdrop(); else aurora(lockY / 420); status(); const d = new Date(); txt(hm(d), 160, 108, { size: 68, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 158, { size: 16, color: '#fff', align: 'center' });
+    for (let i = 0; i < 5; i++) { const q = 392 - i * 30, on = q >= y; c.fillStyle = on ? SUN : 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(160, q, on ? 4 : 2.5, 0, 7); c.fill(); }
+    const g = c.createRadialGradient(160, y, 4, 160, y, 58); g.addColorStop(0, 'rgba(160,255,215,.75)'); g.addColorStop(1, 'transparent'); rect(100, y - 60, 120, 120, g); c.save(); c.translate(160, y); c.rotate(lockY * .012); c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? 8 : 25; c.lineTo(Math.sin(a) * q, -Math.cos(a) * q); } c.fill(); c.restore();
+    c.globalAlpha = .65 + .35 * Math.sin(now * .003); txt('把星星往上拉，解鎖手機', 160, 455, { size: 15, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1;
+  }
 
   // ---------- 電話與訊息 ----------
   function dialer() {
@@ -117,7 +140,7 @@ export function createTouch(spec, hw) {
       key(k) { if (/^[0-9*#]$/.test(k)) add(k); else if (k === 'c') n = n.slice(0, -1); else if (k === 'ok' && n) call(n); },
       draw() {
         rect(0, 0, TW, TH, SAND); header('電話', ['記錄', () => push(callLog())]); txt(n || '輸入號碼', 20, 104, { size: n.length > 12 ? 24 : 31, color: n ? INK : '#a49b87', max: 240 }); if (n) button('刪除', 262, 86, 46, 36, () => { n = n.slice(0, -1); }, { bg: PALE, color: INK, size: 13 });
-        [...PAD].forEach((k, i) => { const x = 8 + i % 3 * 102, y = 142 + (i / 3 | 0) * 66, on = zone(x, y, 100, 62, () => add(k)); rect(x + 2, y + 2, 96, 58, on ? '#f1b7a4' : '#fffaf0', 10); txt(k, x + 50, y + (SUB[i] ? 25 : 32), { size: 27, align: 'center' }); txt(SUB[i], x + 50, y + 47, { size: 10.5, align: 'center', color: '#7b7566', bold: 1 }); });
+        [...PAD].forEach((k, i) => { const x = 8 + i % 3 * 102, y = 142 + (i / 3 | 0) * 66, on = zone(x, y, 100, 62, () => add(k)); rect(x + 2, y + 2, 96, 58, on ? '#f1b7a4' : CARD, 10); txt(k, x + 50, y + (SUB[i] ? 25 : 32), { size: 27, align: 'center' }); txt(SUB[i], x + 50, y + 47, { size: 10.5, align: 'center', color: '#7b7566', bold: 1 }); });
         button('撥號', 10, 412, 300, 56, () => n && call(n), { bg: n ? '#2f8f6b' : '#a9bcae', size: 19, r: 12 });
       },
     };
@@ -129,7 +152,7 @@ export function createTouch(spec, hw) {
       modal: true, enter() { if (incoming) A.play(st.ring); }, leave() { A.stop(); }, get ringing() { return state === 'in'; }, hang, hush: () => A.stop(),
       draw() {
         if (state === 'out') { if (now > next) { A.tone(425, 1, { g: .06 }); next = now + 3000; } if (now - t0 > 5000) { state = 'on'; at = now; } } if (state === 'in' && now - t0 > 25000) hang(); if (state === 'end' && now - at > 1200) { const i = stack.indexOf(self); stack.splice(i, 1); A.stop(); if (!stack.length) stack = [locked ? lockScreen() : homeScreen]; return; }
-        rect(0, 0, TW, TH, grad(0, TH, '#0d3238', TEAL, '#d9774a')); status(); const p = state === 'in' || state === 'out' ? now / 1100 % 1 : 0; for (const q of [p, (p + .5) % 1]) if (p) { c.globalAlpha = (1 - q) * .5; pebble(160, 170, 52 + q * 50, 2, '#fff'); } c.globalAlpha = 1; pebble(160, 170, 52, 2, SUN); txt(who[0], 160, 172, { size: 46, align: 'center', bold: 1 });
+        rect(0, 0, TW, TH, grad(0, TH, DEEP, TEAL, DUSK)); status(); const p = state === 'in' || state === 'out' ? now / 1100 % 1 : 0; for (const q of [p, (p + .5) % 1]) if (p) { c.globalAlpha = (1 - q) * .5; pebble(160, 170, 52 + q * 50, 2, '#fff'); } c.globalAlpha = 1; pebble(160, 170, 52, 2, SUN); txt(who[0], 160, 172, { size: 46, align: 'center', bold: 1 });
         txt(who, 160, 262, { size: 27, color: '#fff', align: 'center', bold: 1 }); txt(state === 'in' ? '來電　' + num : state === 'out' ? '撥號中…' : state === 'on' ? ms((now - at) / 1000) : '通話結束', 160, 292, { color: '#fff', align: 'center' });
         if (state === 'in') { button('拒接', 16, 396, 138, 58, hang, { bg: '#b33a2c', size: 19, r: 14 }); button('接聽', 166, 396, 138, 58, () => { A.stop(); state = 'on'; at = now; }, { bg: '#2f8f6b', size: 19, r: 14 }); }
         else if (state !== 'end') { button('擴音', 16, 334, 138, 44, () => { spk = !spk; }, { bg: spk ? SUN : 'rgba(255,255,255,.18)', color: spk ? INK : '#fff' }); button('靜音', 166, 334, 138, 44, () => { mute = !mute; }, { bg: mute ? SUN : 'rgba(255,255,255,.18)', color: mute ? INK : '#fff' }); button('結束通話', 16, 396, 288, 58, hang, { bg: '#b33a2c', size: 19, r: 14 }); }
@@ -146,10 +169,10 @@ export function createTouch(spec, hw) {
     const scr = {
       key(k) { if (k === 'c') s = s.slice(0, -1); else if (k === 'ok') send(); else if (/^\d$/.test(k)) type(k); },
       draw() {
-        q.n = 0; rect(0, 0, TW, TH, SAND); c.save(); c.beginPath(); c.rect(0, 68, TW, 192); c.clip(); let y = 252; for (let i = q.m.length - 1; i >= 0 && y > 60; i--) { const [me, t] = q.m[i], L = wrap(t, 196), w = Math.max(...L.map(l => c.measureText(l).width)) + 24, h = L.length * 20 + 14, x = me ? 308 - w : 12; y -= h; rect(x, y, w, h, me ? '#bfe0d2' : '#fffaf0', 10); L.forEach((l, n) => txt(l, x + 12, y + 17 + n * 20)); y -= 8; } c.restore(); header(who);
+        q.n = 0; rect(0, 0, TW, TH, SAND); c.save(); c.beginPath(); c.rect(0, 68, TW, 192); c.clip(); let y = 252; for (let i = q.m.length - 1; i >= 0 && y > 60; i--) { const [me, t] = q.m[i], L = wrap(t, 196), w = Math.max(...L.map(l => c.measureText(l).width)) + 24, h = L.length * 20 + 14, x = me ? 308 - w : 12; y -= h; rect(x, y, w, h, me ? '#bfe0d2' : CARD, 10); L.forEach((l, n) => txt(l, x + 12, y + 17 + n * 20)); y -= 8; } c.restore(); header(who);
         rect(8, 264, 232, 34, '#fff', 8); const v = s + (now % 900 < 450 ? '|' : ''); c.save(); c.beginPath(); c.rect(12, 264, 224, 34); c.clip(); c.font = `400 15px ${FONT}`; txt(v || '輸入訊息', 16 - Math.max(0, c.measureText(v).width - 212), 281.5, { color: v ? INK : '#a49b87' }); c.restore(); button('傳送', 246, 264, 66, 34, send, { bg: CORAL });
-        rect(0, 304, TW, 176, '#d8c9ac'); (num ? ['1234567890', '-/:;()&@"', '.,?!\'#%'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']).forEach((r, j) => { const x0 = (TW - r.length * 31.6) / 2; [...r].forEach((k, i) => { const x = x0 + i * 31.6, yy = 308 + j * 43, on = zone(x, yy, 31.6, 43, () => type(k)); rect(x + 1.6, yy + 2, 28.4, 38, on ? '#f1b7a4' : '#fffaf0', 6); txt(up ? k.toUpperCase() : k, x + 15.8, yy + 21.5, { size: 19, align: 'center' }); if (on) { rect(x - 5, yy - 42, 42, 42, '#fffaf0', 8); txt(up ? k.toUpperCase() : k, x + 16, yy - 21, { size: 27, align: 'center' }); } }); });
-        button('⇧', 3, 396, 42, 38, () => { up = !up; }, { bg: up ? SUN : '#bfae8d', color: INK, size: 19, r: 6 }); button('⌫', 275, 396, 42, 38, () => { s = s.slice(0, -1); }, { bg: '#bfae8d', color: INK, size: 17, r: 6 }); button(num ? 'abc' : '123', 3, 439, 58, 38, () => { num = !num; }, { bg: '#bfae8d', color: INK, r: 6 }); button('空白', 64, 439, 192, 38, () => type(' '), { bg: '#fffaf0', color: INK, r: 6 }); button('。', 259, 439, 58, 38, () => type('。'), { bg: '#bfae8d', color: INK, r: 6 });
+        rect(0, 304, TW, 176, KEYB); (num ? ['1234567890', '-/:;()&@"', '.,?!\'#%'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']).forEach((r, j) => { const x0 = (TW - r.length * 31.6) / 2; [...r].forEach((k, i) => { const x = x0 + i * 31.6, yy = 308 + j * 43, on = zone(x, yy, 31.6, 43, () => type(k)); rect(x + 1.6, yy + 2, 28.4, 38, on ? '#f1b7a4' : CARD, 6); txt(up ? k.toUpperCase() : k, x + 15.8, yy + 21.5, { size: 19, align: 'center' }); if (on) { rect(x - 5, yy - 42, 42, 42, CARD, 8); txt(up ? k.toUpperCase() : k, x + 16, yy - 21, { size: 27, align: 'center' }); } }); });
+        button('⇧', 3, 396, 42, 38, () => { up = !up; }, { bg: up ? SUN : KEYD, color: INK, size: 19, r: 6 }); button('⌫', 275, 396, 42, 38, () => { s = s.slice(0, -1); }, { bg: KEYD, color: INK, size: 17, r: 6 }); button(num ? 'abc' : '123', 3, 439, 58, 38, () => { num = !num; }, { bg: KEYD, color: INK, r: 6 }); button('空白', 64, 439, 192, 38, () => type(' '), { bg: CARD, color: INK, r: 6 }); button('。', 259, 439, 58, 38, () => type('。'), { bg: KEYD, color: INK, r: 6 });
       },
     }; push(scr);
   }
@@ -196,14 +219,14 @@ export function createTouch(spec, hw) {
     };
   }
   let art; function sketch() {
-    const PAL = [INK, CORAL, '#e8a92f', '#2f8f6b', '#3c6e9e', '#8a6bb0']; let col = CORAL, w = 5, last = null; if (!art) { art = document.createElement('canvas'); art.width = 640; art.height = 736; const g = art.getContext('2d'); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 640, 736); }
+    const PAL = [INK, CORAL, '#e8a92f', '#2f8f6b', '#3c6e9e', '#8a6bb0']; let col = CORAL, w = 5, last = null; if (!art) { art = document.createElement('canvas'); art.width = 640; art.height = 736; const g = art.getContext('2d'); g.fillStyle = CARD; g.fillRect(0, 0, 640, 736); }
     const line = (x, y) => { const g = art.getContext('2d'); g.strokeStyle = col; g.lineWidth = w * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(last[0] * 2, (last[1] - 68) * 2); g.lineTo(x * 2 + .1, (y - 68) * 2); g.stroke(); last = [x, y]; };
-    return { raw: true, down(x, y) { last = y > 68 && y < 436 ? [x, y] : null; last && line(x, y); }, move(x, y) { last && y < 436 && line(x, y); }, up() { last = null; }, draw() { c.drawImage(art, 0, 68, TW, 368); header('塗鴉', ['清空', () => { const g = art.getContext('2d'); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 640, 736); }]); rect(0, 436, TW, 44, PALE); PAL.forEach((k, i) => { const x = 24 + i * 36; zone(x - 18, 436, 36, 44, () => { col = k; }); c.fillStyle = k; c.beginPath(); c.arc(x, 458, col === k ? 14 : 10, 0, 7); c.fill(); }); [3, 7, 14].forEach((q, i) => { const x = 240 + i * 30; zone(x - 15, 436, 30, 44, () => { w = q; }); if (w === q) rect(x - 13, 445, 26, 26, '#fff', 6); c.fillStyle = INK; c.beginPath(); c.arc(x, 458, 2 + q / 2.4, 0, 7); c.fill(); }); } };
+    return { raw: true, down(x, y) { last = y > 68 && y < 436 ? [x, y] : null; last && line(x, y); }, move(x, y) { last && y < 436 && line(x, y); }, up() { last = null; }, draw() { c.drawImage(art, 0, 68, TW, 368); header('塗鴉', ['清空', () => { const g = art.getContext('2d'); g.fillStyle = CARD; g.fillRect(0, 0, 640, 736); }]); rect(0, 436, TW, 44, PALE); PAL.forEach((k, i) => { const x = 24 + i * 36; zone(x - 18, 436, 36, 44, () => { col = k; }); c.fillStyle = k; c.beginPath(); c.arc(x, 458, col === k ? 14 : 10, 0, 7); c.fill(); }); [3, 7, 14].forEach((q, i) => { const x = 240 + i * 30; zone(x - 15, 436, 30, 44, () => { w = q; }); if (w === q) rect(x - 13, 445, 26, 26, '#fff', 6); c.fillStyle = INK; c.beginPath(); c.arc(x, 458, 2 + q / 2.4, 0, 7); c.fill(); }); } };
   }
   function calc() {
     let a = null, op = '', s = '0', fresh = true, pct = false; const run = () => { if (!op || a == null) return; const b = +s, r = { '+': a + b, '−': a - b, '×': a * b, '÷': b ? a / b : NaN }[op]; s = Number.isFinite(r) ? String(+r.toPrecision(10)) : '錯誤'; a = null; op = ''; fresh = true; };
     const hit = k => { if (pct && /[\d.]/.test(k)) fresh = true; pct = k === '%'; if (/^\d$/.test(k)) { s = fresh || s === '0' ? k : s.length < 12 ? s + k : s; fresh = false; } else if (k === '.') { if (fresh) { s = '0.'; fresh = false; } else if (!s.includes('.')) s += '.'; } else if (k === 'C') { s = '0'; a = null; op = ''; fresh = true; } else if (k === '±') { if (+s) s = String(-s); } else if (k === '%') { if (s !== '錯誤') s = String(+(s / 100).toPrecision(10)); } else if (k === '=') run(); else { if (!fresh) run(); if (s === '錯誤') s = '0'; a = +s; op = k; fresh = true; } };
-    return { key(k) { if (/^\d$/.test(k)) hit(k); else if (k === 'ok') hit('='); else if (k === 'c') hit('C'); }, draw() { rect(0, 0, TW, TH, SAND); header('計算機'); txt(a == null ? '' : a + ' ' + op, 304, 90, { align: 'right', color: '#736d5e' }); txt(s, 304, 124, { size: s.length > 9 ? 32 : 44, align: 'right', max: 290 }); [...'C±%÷789×456−123+0.='].forEach((k, i) => { const wide = k === '0', n = i > 16 ? i + 1 : i, x = 6 + n % 4 * 77.5, y = 156 + (n / 4 | 0) * 64; button(k, x, y, wide ? 151 : 74, 60, () => hit(k), { bg: k === '=' ? CORAL : '÷×−+'.includes(k) ? (op === k ? SUN : TEAL) : 'C±%'.includes(k) ? PALE : '#fffaf0', color: k === '=' || ('÷×−+'.includes(k) && op !== k) ? '#fff' : INK, size: 23, r: 10 }); }); } };
+    return { key(k) { if (/^\d$/.test(k)) hit(k); else if (k === 'ok') hit('='); else if (k === 'c') hit('C'); }, draw() { rect(0, 0, TW, TH, SAND); header('計算機'); txt(a == null ? '' : a + ' ' + op, 304, 90, { align: 'right', color: '#736d5e' }); txt(s, 304, 124, { size: s.length > 9 ? 32 : 44, align: 'right', max: 290 }); [...'C±%÷789×456−123+0.='].forEach((k, i) => { const wide = k === '0', n = i > 16 ? i + 1 : i, x = 6 + n % 4 * 77.5, y = 156 + (n / 4 | 0) * 64; button(k, x, y, wide ? 151 : 74, 60, () => hit(k), { bg: k === '=' ? CORAL : '÷×−+'.includes(k) ? (op === k ? SUN : TEAL) : 'C±%'.includes(k) ? PALE : CARD, color: k === '=' || ('÷×−+'.includes(k) && op !== k) ? '#fff' : INK, size: 23, r: 10 }); }); } };
   }
   function timer() {
     let set = 180, left = 180, run = false, last = 0, ringing = false; const stop = () => { run = ringing = false; A.stop(); };
@@ -211,7 +234,7 @@ export function createTouch(spec, hw) {
   }
   const settings = () => rows('設定', () => [
     { label: '鈴聲', value: A.TUNES[st.ring].name, go: () => { st.ring = (st.ring + 1) % A.TUNES.length; save('ring', st.ring); A.play(st.ring, { loop: false }); setTimeout(() => A.stop(), 2600); } }, { label: '音量', value: A.vol.v + ' / 8', go: () => { A.vol.v = (A.vol.v + 1) % 9; A.tone(880, .1); } }, { label: '亮度', value: ['低', '中', '高'][Math.round(st.bright * 2)], go: () => { st.bright = st.bright >= 1 ? 0 : st.bright + .5; } },
-    { label: '手電筒', value: torch ? '開' : '關', go: () => lightSet(!torch) }, { label: '還原桌布', sub: '使用隨時間變色的海岸', go: () => { wall = null; say('已還原'); } }, { label: '關於手機', go: () => push({ draw() { rect(0, 0, TW, TH, SAND); header('關於手機'); wrap(spec.about, 284).forEach((l, i) => txt(l, 18, 98 + i * 25)); } }) },
+    { label: '手電筒', value: torch ? '開' : '關', go: () => lightSet(!torch) }, { label: '還原桌布', sub: AU ? '使用流動的極光' : '使用隨時間變色的海岸', go: () => { wall = null; say('已還原'); } }, { label: '關於手機', go: () => push({ draw() { rect(0, 0, TW, TH, SAND); header('關於手機'); wrap(spec.about, 284).forEach((l, i) => txt(l, 18, 98 + i * 25)); } }) },
   ]);
 
   // ---------- 原創小遊戲：漣漪小船 ----------
@@ -235,13 +258,35 @@ export function createTouch(spec, hw) {
     };
   }
 
+  // ---------- 原創小遊戲：雲上風箏 ----------
+  function kite() {
+    let x, tx, L, t0, last, alt, lamps, life, over, hurt, gap; const KY = 340, init = () => { x = tx = 160; L = []; t0 = last = now; alt = lamps = 0; life = 3; over = false; hurt = -1e4; gap = 0; };
+    const lose = () => { over = true; if (score() > st.best) { st.best = score(); save('best', st.best); } }, score = () => (alt | 0) + lamps * 20;
+    return {
+      raw: true, enter: init, down(a) { tx = clamp(a, 20, 300); }, move(a) { tx = clamp(a, 20, 300); }, key(k) { if (k === 'left' || k === 'right') tx = clamp(tx + (k === 'left' ? -40 : 40), 20, 300); },
+      draw() {
+        const dt = Math.min(.05, (now - last) / 1000), v = 110 + Math.min(130, alt * .35), wind = Math.sin(now * .0006) * 26; last = now;
+        if (!over) {
+          alt += dt * 6; x = clamp(x + (tx - x) * Math.min(1, dt * 7) + wind * dt, 16, 304); if ((gap -= v * dt) < 0) { gap = 74 + Math.random() * 40; const lamp = Math.random() < .52; L.push({ lamp, x: 26 + Math.random() * 268, y: 20, s: lamp ? 0 : (Math.random() < .5 ? -1 : 1) * (22 + Math.random() * 40), p: Math.random() * 6 }); }
+          for (const e of L) { e.y += v * dt; e.x += e.s * dt; if (e.s && (e.x < 18 || e.x > 302)) { e.s *= -1; e.x = clamp(e.x, 18, 302); } if (Math.abs(e.y - KY) < 26 && Math.abs(e.x - x) < 27) { if (e.lamp) { e.y = 999; lamps++; A.tone(740, .1, { type: 'triangle' }); A.tone(1110, .14, { type: 'triangle', at: .07 }); } else if (now - hurt > 1300) { hurt = now; life--; A.tone(150, .2, { type: 'triangle' }); if (life <= 0) lose(); } } } L = L.filter(e => e.y < TH + 30);
+        }
+        const q = Math.min(1, alt / 240); rect(0, 0, TW, TH, grad(0, TH, '#141b4a', '#4b4a94', '#e08a9c')); c.globalAlpha = q; rect(0, 0, TW, TH, grad(0, TH, '#070b24', '#172456', '#2a5f7f')); c.globalAlpha = 1; for (let i = 0; i < 30; i++) rect(i * 83 % TW, (i * 61 + alt * 14) % TH, 1.5, 1.5, 'rgba(255,255,255,.6)');
+        c.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 5; i++) { const y = (i * 128 + alt * 26) % 620 - 70, cx = i * 117 % 300 + wind; c.beginPath(); c.ellipse(cx, y, 62, 15, 0, 0, 7); c.ellipse(cx - 16, y - 11, 30, 17, 0, 0, 7); c.ellipse(cx + 20, y - 8, 24, 13, 0, 0, 7); c.fill(); }
+        for (const e of L) if (e.lamp) { const g = c.createRadialGradient(e.x, e.y, 2, e.x, e.y, 32); g.addColorStop(0, 'rgba(255,200,110,.75)'); g.addColorStop(1, 'transparent'); rect(e.x - 32, e.y - 32, 64, 64, g); rect(e.x - 9, e.y - 12, 18, 23, '#ffc070', 7); rect(e.x - 6, e.y - 15, 12, 3, '#8a4a34'); rect(e.x - 6, e.y + 11, 12, 3, '#8a4a34'); } else { const w = Math.sin(now * .012 + e.p) * 9; c.lineWidth = 4; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#0a0f2b'; c.beginPath(); c.moveTo(e.x - 19, e.y - w); c.quadraticCurveTo(e.x - 8, e.y - 9, e.x, e.y); c.quadraticCurveTo(e.x + 8, e.y - 9, e.x + 19, e.y - w); c.stroke(); c.fillStyle = '#0a0f2b'; c.beginPath(); c.ellipse(e.x, e.y + 1, 5, 7, 0, 0, 7); c.fill(); }
+        c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, KY + 22); c.quadraticCurveTo(x + wind, 420, 160, TH); c.stroke(); if (now - hurt > 1300 || now % 200 < 120) { c.save(); c.translate(x, KY); c.rotate((tx - x) * .006 + wind * .006); [['#cf3f74', -20], ['#86e6c3', 20]].forEach(([f, w]) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, -28); c.lineTo(w, -5); c.lineTo(0, 24); c.fill(); }); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -28); c.lineTo(0, 24); c.moveTo(-20, -5); c.lineTo(20, -5); c.stroke(); c.strokeStyle = SUN; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 24); for (let i = 1; i < 9; i++) c.lineTo(Math.sin(now * .007 - i * .8) * i * 1.1, 24 + i * 6); c.stroke(); c.restore(); }
+        rect(0, 0, TW, 46, 'rgba(8,12,34,.6)'); txt('高度 ' + (alt | 0) + ' m', 14, 24, { color: '#fff', bold: 1, size: 17 }); txt('燈籠 ' + lamps, 160, 24, { color: '#ffc070', bold: 1, size: 17, align: 'center' }); for (let i = 0; i < 3; i++) glyph('kite', 306 - i * 24, 24, .75, i < life ? SUN : 'rgba(255,255,255,.25)'); if (!over && now - t0 < 5000) txt('左右拖曳，收集燈籠、閃開夜鳥', 160, 440, { color: '#fff', align: 'center', size: 14 });
+        if (over) { rect(30, 150, 260, 170, 'rgba(8,12,34,.9)', 14); txt('風停了', 160, 188, { size: 25, color: '#fff', align: 'center', bold: 1 }); txt(`得分 ${score()}　最佳 ${st.best}`, 160, 224, { color: '#fff', align: 'center' }); button('再玩一次', 80, 254, 160, 46, init, { bg: CORAL, size: 17 }); }
+      },
+    };
+  }
+
   // ---------- 下拉通知 ----------
   function drawShade() {
     shade += (shadeTo - shade) * .3; if (Math.abs(shade - shadeTo) < .004) shade = shadeTo; if (P && P.shade != null) shade = P.shade; if (shade <= 0) return; zones = []; const y0 = (shade - 1) * 372; rect(0, 0, TW, TH, `rgba(0,0,0,${.45 * shade})`); zone(0, 372, TW, 108, () => { shadeTo = 0; });
     c.save(); c.translate(0, y0); rect(0, -20, TW, 392, SAND, 16); const z0 = zones.length; const d = new Date(); txt(hm(d), 18, 34, { size: 30 }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日 週${WEEK[d.getDay()]}`, 302, 36, { size: 14, align: 'right', color: '#736d5e' });
     [['手電筒', torch, () => lightSet(!torch)], ['靜音', !A.vol.v, () => { A.vol.v = A.vol.v ? 0 : 5; }], ['高亮度', st.bright >= 1, () => { st.bright = st.bright >= 1 ? .5 : 1; }]].forEach(([n, on, fn], i) => button(n, 12 + i * 101, 64, 94, 46, fn, { bg: on ? SUN : PALE, color: INK }));
-    let y = 126; const card = (id, a, b, fn) => { zone(12, y, 296, 58, fn); rect(12, y, 296, 58, '#fffaf0', 10); pebble(42, y + 29, 18, y, TEAL); glyph(id, 42, y + 29, .75); txt(a, 72, y + 20, { bold: 1, max: 220 }); txt(b, 72, y + 40, { size: 13, color: '#736d5e', max: 224 }); y += 66; };
-    if (A.playing() >= 0) card('music', A.TUNES[A.playing()].name, '正在播放，點一下開啟', () => { shadeTo = 0; push(music()); }); chats.filter(q => q.n).slice(0, 3).forEach(q => card('chat', q.who, q.m[q.m.length - 1][1], () => { shadeTo = 0; openChat(q.who); })); if (y === 126) txt('沒有新通知', 160, 190, { align: 'center', color: '#7b7566' }); rect(135, 356, 50, 4, '#bfae8d', 2); zones.slice(z0).forEach(z => { z.y += y0; }); c.restore();
+    let y = 126; const card = (id, a, b, fn) => { zone(12, y, 296, 58, fn); rect(12, y, 296, 58, CARD, 10); pebble(42, y + 29, 18, y, TEAL); glyph(id, 42, y + 29, .75); txt(a, 72, y + 20, { bold: 1, max: 220 }); txt(b, 72, y + 40, { size: 13, color: '#736d5e', max: 224 }); y += 66; };
+    if (A.playing() >= 0) card('music', A.TUNES[A.playing()].name, '正在播放，點一下開啟', () => { shadeTo = 0; push(music()); }); chats.filter(q => q.n).slice(0, 3).forEach(q => card('chat', q.who, q.m[q.m.length - 1][1], () => { shadeTo = 0; openChat(q.who); })); if (y === 126) txt('沒有新通知', 160, 190, { align: 'center', color: '#7b7566' }); rect(135, 356, 50, 4, KEYD, 2); zones.slice(z0).forEach(z => { z.y += y0; }); c.restore();
   }
 
   // ---------- 觸控分派 ----------
@@ -272,7 +317,7 @@ export function createTouch(spec, hw) {
     longKey(k) { if (k === 'power' && (power === 'on' || power === 'sleep')) { for (const s of stack) s.leave && s.leave(); stack = [lockScreen()]; lightSet(false); A.stop(); power = 'off'; } else if (k === 'home' && power === 'on' && !top().lock && !top().modal) push(drawer()); },
     frame(ctx, t) {
       c = ctx; now = t; if (power === 'off' || power === 'sleep') { rect(0, 0, TW, TH, '#000'); return; }
-      if (power === 'boot') { const p = (now - bootAt) / 2600; rect(0, 0, TW, TH, '#0a1a1f'); const y = 300 - 90 * Math.min(1, p * 1.3), g = c.createRadialGradient(160, y, 6, 160, y, 130); g.addColorStop(0, 'rgba(255,205,110,.9)'); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.min(1, p * 3); rect(0, 0, TW, TH, g); c.fillStyle = SUN; c.beginPath(); c.arc(160, y, 26, 0, 7); c.fill(); rect(0, 262, TW, 218, '#0a1a1f'); rect(60, 262, 200, 2, 'rgba(255,255,255,.5)'); txt('拾光桌面', 160, 304, { size: 22, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1; if (p >= 1) { power = 'on'; lastTouch = now; } return; }
+      if (power === 'boot') { const p = (now - bootAt) / 2600; rect(0, 0, TW, TH, '#0a1a1f'); const y = 300 - 90 * Math.min(1, p * 1.3), g = c.createRadialGradient(160, y, 6, 160, y, 130); g.addColorStop(0, AU ? 'rgba(120,235,190,.9)' : 'rgba(255,205,110,.9)'); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.min(1, p * 3); rect(0, 0, TW, TH, g); c.fillStyle = SUN; c.beginPath(); c.arc(160, y, 26, 0, 7); c.fill(); rect(0, 262, TW, 218, '#0a1a1f'); rect(60, 262, 200, 2, 'rgba(255,255,255,.5)'); txt(AU ? '極光口袋' : '拾光桌面', 160, 304, { size: 22, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1; if (p >= 1) { power = 'on'; lastTouch = now; } return; }
       zones = []; const s = top(), q = s === homeScreen || s.lock || !s.t0 ? 1 : Math.min(1, (now - s.t0) / 170), e = 1 - (1 - q) ** 3; if (e < 1) { rect(0, 0, TW, TH, '#0a1a1f'); c.save(); c.globalAlpha = e; c.translate(0, (1 - e) * 46); s.draw(); c.restore(); c.globalAlpha = 1; } else s.draw(); if (!s.lock && !s.modal) drawShade();
       if (toast) { if (now > toast.until) toast = null; else { c.font = `600 15px ${FONT}`; const w = c.measureText(toast.s).width + 36; rect(160 - w / 2, 366, w, 38, 'rgba(8,26,32,.9)', 19); txt(toast.s, 160, 385.5, { color: '#fff', align: 'center', bold: 1 }); } }
       const idle = now - lastTouch, dim = idle > 45000 && !s.modal && A.playing() < 0 ? .6 : (1 - st.bright) * .45; if (dim) rect(0, 0, TW, TH, `rgba(0,0,0,${dim})`);

@@ -5,11 +5,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`, view = row('拖曳', '轉動手機') + row('滾輪', '縮放');
 const keypad = (cover, ...extra) => view + row('方向鍵', '導覽鍵') + row('Enter', '中央確認鍵') + row('Q / W', '左、右軟鍵') + extra.join('') + row('⌫', '清除') + row('0-9 * #', '數字鍵') + row('+ / −', '音量鍵') + row('空白鍵', '快門') + row('L', cover);
 const callKeys = row('A / Esc', '通話、掛斷鍵');
+const touchKeys = (extra = '') => row('點、滑螢幕', '操作手機') + row('拖曳機身', '轉動手機') + row('滾輪', '縮放') + row('H', '主畫面鍵') + row('M', '選單鍵') + row('Esc', '返回鍵') + extra + row('P', '電源鍵') + row('+ / −', '音量鍵') + row('空白鍵', '相機、快門');
 const MODELS = {
   k550i: { name: 'K550i', cover: '鏡頭蓋', keys: keypad('鏡頭滑蓋', row('Esc', '返回鍵')) },
   c510: { name: 'C510', cover: '鏡頭蓋', keys: keypad('鏡頭滑蓋', callKeys, row('E', '快速選單鍵')) },
   n5200: { name: '5200', cover: '滑蓋', keys: keypad('滑蓋', callKeys, row('M', '音樂鍵')) },
-  wildfires: { name: 'Wildfire S', keys: row('點、滑螢幕', '操作手機') + row('拖曳機身', '轉動手機') + row('滾輪', '縮放') + row('H', '主畫面鍵') + row('M', '選單鍵') + row('Esc', '返回鍵') + row('S', '搜尋鍵') + row('P', '電源鍵') + row('+ / −', '音量鍵') + row('空白鍵', '相機、快門') },
+  wildfires: { name: 'Wildfire S', keys: touchKeys(row('S', '搜尋鍵')) },
+  xperiamini: { name: 'XPERIA mini', keys: touchKeys() },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
