@@ -90,7 +90,7 @@ export function start(cfg) {
   }
   const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m;
   const KEYOBJ = {}; for (const o of hits) KEYOBJ[o.userData.key] = o.userData.mover;
-  const objFor = id => KEYOBJ[{ ...alias, up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id];
+  const objFor = id => KEYOBJ[{ ...alias, up: 'nav', down: 'nav', left: 'nav', right: 'nav', 'v+': 'vol', 'v-': 'vol' }[id] || id] || KEYOBJ[id]; // 音量鍵分成兩顆的機型直接用 v+、v-
   let long;
   function press(id, m = objFor(id)) {
     if (id === 'cover') return cfg.cover && toggleCover();
@@ -127,6 +127,7 @@ export function start(cfg) {
     const k = MAP[e.key] || MAP[e.key.toLowerCase()] || (/^[0-9*#]$/.test(e.key) ? e.key : null); if (!k) return; e.preventDefault(); if (e.repeat && !/up|down|left|right|^c$/.test(k)) return; press(k);
   });
   addEventListener('keyup', release); addEventListener('blur', release);
+  $('.model[aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' }); // 手機版機型列可橫向捲動
   document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
   if ($('#cover')) $('#cover').onclick = () => { setView(cfg.slider ? 'front' : 'back'); toggleCover(); }; $('#ring').onclick = () => { setView('front'); os.incoming(); };
 
@@ -143,7 +144,7 @@ export function start(cfg) {
     const fit = innerWidth <= 900 ? 1.32 : 1.13, half = Math.tan(cam.fov * Math.PI / 360); cam.position.z = Math.max((cfg.half + coverV * (cfg.grow || 0)) * fit / half, 26 * 1.15 / half / cam.aspect) / zoom + 7;
     shadow.scale.y = 1 + coverV * (cfg.grow || 0) / cfg.half; shadow.scale.x = .35 + .65 * Math.abs(Math.cos(ry));
     coverV += (coverT - coverV) * (1 - Math.exp(-dt * 14)); cfg.moveCover && cfg.moveCover(coverV);
-    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id === 'vol') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') o.position.y -= u.v * .3; else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
+    for (const id in KEYOBJ) { const o = KEYOBJ[id], u = o.userData; if (o === cfg.cover) continue; if (!u.home) u.home = o.position.clone(); u.v = (u.v || 0) + ((u.p || 0) - (u.v || 0)) * (1 - Math.exp(-dt * 40)); o.position.copy(u.home); if (id === 'cam' || id[0] === 'v') o.position.x -= u.v * .35 * (u.home.x < 0 ? -1 : 1); else if (id === 'power') o.position.y -= u.v * .3; else o.position.z -= u.v * (cfg.travel || .28); if (id === 'nav') { const d = u.id; o.rotation.set(u.v * .05 * ((d === 'down') - (d === 'up')), u.v * .05 * ((d === 'right') - (d === 'left')), 0); } }
     cfg.light(os.lit(), C);
     cfg.lcd.g.setTransform(cfg.lcd.k, 0, 0, cfg.lcd.k, 0, 0); os.frame(cfg.lcd.g, t); cfg.lcd.t.needsUpdate = true; renderer.render(scene, cam);
   });
