@@ -104,7 +104,8 @@ export function start(cfg) {
     // 只接受最靠近鏡頭的實體面，避免隔著機身按到另一側；印刷貼圖與發光條（MeshBasic）不擋點擊
     const h = ray.intersectObject(phone, true).find(i => i.object.isMesh && (i.object.userData.key || !i.object.material.isMeshBasicMaterial)); if (!h || !h.object.userData.key) return null;
     const o = h.object, p = o.worldToLocal(h.point.clone()); let id = o.userData.key;
-    if (cfg.splitX && cfg.splitX[id]) id = cfg.splitX[id][p.x < 0 ? 0 : 1]; else if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-'; else if (cfg.split && cfg.split[id]) id = cfg.split[id][p.y > 0 ? 0 : 1];
+    if (cfg.splitX && cfg.splitX[id]) { const m = o.userData.mover; id = cfg.splitX[id][(m.userData.fixed ? m.parent.worldToLocal(h.point.clone()) : p).x < 0 ? 0 : 1]; } // 轉盤自己會轉，左右要以固定的底座為準
+    else if (id === 'nav') id = Math.abs(p.x) > Math.abs(p.y) ? (p.x > 0 ? 'right' : 'left') : p.y > 0 ? 'up' : 'down'; else if (id === 'vol') id = p.y > 0 ? 'v+' : 'v-'; else if (cfg.split && cfg.split[id]) id = cfg.split[id][p.y > 0 ? 0 : 1];
     return { id, m: o.userData.mover, p };
   }
   const alias = {}; for (const m in cfg.split || {}) for (const id of cfg.split[m]) alias[id] = m; if (cfg.deep) { shadow.position.set(6, -34, -cfg.deep); Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 110, bottom: -110, far: 420 }); }

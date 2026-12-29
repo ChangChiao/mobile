@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { phone, phys, tex, mesh, rr, ext, decal, key, addScreen, makeGlow, start } from './stage.js';
-import { sdfGeometry, sdfRaycast, smin, smax, rbox, step01, grad } from './sdf.js';
+import { sdfGeometry, sdfRaycast, smin, smax, rbox, step01 } from './sdf.js';
+import { SANS, BOLT, grainSkin, mBlack, mDark, mRub, mChrome, mSteel, mGloss, mBtn, mBarrel, cylZ, label, word, button, lathe, ribs, wrap, surface } from './slrkit.js';
 import { createSlr, SW, SH, MODES } from './slr.js';
 
+const HEAVY = `italic 800 {}px "Avenir Next","Helvetica Neue",${SANS}`;
 const root = new THREE.Group(), H0 = 48.5, CX = 15.6, LY = 36.5; root.position.set(0, -H0, -28); phone.add(root);
-const SANS = '"Avenir Next","Helvetica Neue","Segoe UI",sans-serif', HEAVY = `italic 800 {}px "Avenir Next","Helvetica Neue",${SANS}`;
 
 // ---------- 機身曲面 ----------
 const hump = (x, y, z) => { const dx = Math.abs(x - CX) - (20.5 - (y - 76) * .42), top = y - 95.4 + 5.5 * (Math.max(0, z + 5) / 43) ** 2; return smax(smax(smax(dx * .92, top, 7), z - 38.6, 5), Math.max(-23 - z, 56 - y), 4); };
@@ -20,41 +21,19 @@ function body(x, y, z) {
   const h = hump(x, y, z), hb = Math.min(smax(h, -lidCut(x, y, z), .5), h + 3.2); b = smin(b, hb, 6);
   b = smin(b, rbox(x, y, z, CX, 71, -24, 17.5, 13, 8.4, 5), 4); b = smin(b, rbox(x, y, z, CX, 86, -18, 13.6, 9, 11, 3.5), 3);
   b = smin(b, rbox(x, y, z, -50.6, 48.5, -25, 10.5, 8, 4, 3.6), 5);
+  b = smax(b, -y, 2.4); // 融合會往外凸，底面要切平
   b = smax(b, -rbox(x, y, z, 13.1, 25.4, -34, 41.1, 28.8, 12.4, 1), .8); // 螢幕凹槽
   b = smax(b, 25.8 - q - Math.max(0, 6 - z) * 3, .8); // 鏡室
   for (const sx of [-63, 63.4]) b = smax(b, -rbox(x, y, z, sx, 66, -8, 3.4, 4.2, 8, 2), 1.4); // 背帶扣凹槽
   return b;
 }
 // 細砂塑膠、握把皮紋與紅色飾條都在著色器裡依位置畫出
-const skin = phys({ color: 0x1a1a1c, roughness: .56 });
-skin.onBeforeCompile = s => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vO; uniform mat3 normalMatrix; float gRub, gRed;
-float hsh(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-vec4 nz(vec3 x){ vec3 i = floor(x), w = fract(x), u = w*w*(3.-2.*w), d = 6.*w*(1.-w); float a=hsh(i),b=hsh(i+vec3(1,0,0)),c=hsh(i+vec3(0,1,0)),e=hsh(i+vec3(1,1,0)),f=hsh(i+vec3(0,0,1)),g=hsh(i+vec3(1,0,1)),h=hsh(i+vec3(0,1,1)),k=hsh(i+vec3(1,1,1));
- float k1=b-a,k2=c-a,k3=f-a,k4=a-b-c+e,k5=a-c-f+h,k6=a-b-f+g,k7=-a+b+c-e+f-g-h+k; return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z, d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y)); }`)
-    .replace('#include <color_fragment>', `#include <color_fragment>
-{ float t = clamp((vO.x + 53.) / 25.6, 0., 1.), lo = 60.9 - 13.*t + 18.6*t*t, up = 60.9 - 1.2*t + 6.8*t*t; float d = max(max(vO.x + 28.4, 4. - vO.y), max(vO.y - lo, 3. - vO.z)); float aa = fwidth(d) + .02;
+const skin = grainSkin(`float t = clamp((vO.x + 53.) / 25.6, 0., 1.), lo = 60.9 - 13.*t + 18.6*t*t, up = 60.9 - 1.2*t + 6.8*t*t; float d = max(max(vO.x + 28.4, 4. - vO.y), max(vO.y - lo, 3. - vO.z)); float aa = fwidth(d) + .02;
  gRub = 1. - smoothstep(-aa, aa, d); gRed = vO.z > 8. && vO.x > -53. && vO.x < -27.4 ? smoothstep(lo - .05, lo + .1, vO.y) * (1. - smoothstep(up - .1, up + .05, vO.y)) : 0.;
- diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0075), gRub); diffuseColor.rgb *= 1. - .85 * (1. - smoothstep(.12, .3 + aa, abs(d))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .012, .018), gRed); }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .72, gRub), .24, gRed);')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 a = nz(vO * 2.6).yzw, b = nz(vO * vec3(1.5, 1.1, 1.5)).yzw + .6 * nz(vO * 3.1 + 7.).yzw; normal = normalize(normal - normalMatrix * mix(a * .075, b * .17, gRub) * (1. - gRed)); }`);
-};
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0075), gRub); diffuseColor.rgb *= 1. - .85 * (1. - smoothstep(.12, .3 + aa, abs(d))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .012, .018), gRed);`);
 sdfRaycast(mesh(sdfGeometry(body, [-66, -2, -36], [67, 100, 42], .95), skin, 0, 0, 0, root), body);
 
-const mBlack = phys({ color: 0x101012, roughness: .42 }), mDark = phys({ color: 0x040405, roughness: .6 }), mRub = phys({ color: 0x0c0c0d, roughness: .78 }), mChrome = phys({ color: 0xd4d6d9, metalness: .95, roughness: .2 }), mSteel = phys({ color: 0xa8aaae, metalness: .9, roughness: .34 }), mGloss = phys({ color: 0x060607, roughness: .08, clearcoat: 1 }), mBtn = phys({ color: 0x19191b, roughness: .38 });
-// 從 dir 方向射向機身，回傳貼在表面的群組：+z 為法線
-const DIR = { front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], bottom: [0, -1, 0] };
-function on(dir, a, b, flatN) { // front/back：a=x b=y；top/bottom：a=x b=z；left/right：a=z b=y
-  const d = DIR[dir]; let p = dir === 'front' || dir === 'back' ? [a, b, d[2] * 70] : dir === 'left' || dir === 'right' ? [d[0] * 90, b, a] : [a, d[1] > 0 ? 130 : -30, b]; for (let i = 0; i < 160; i++) { const v = body(...p); if (v < .01) break; p = p.map((q, k) => q - d[k] * v * .75); }
-  const g = flatN ? d : grad(body, ...p, .8), n = new THREE.Vector3(g[0], g[1], g[2]).normalize(), up = new THREE.Vector3(...(dir === 'top' ? [0, 0, 1] : dir === 'bottom' ? [0, 0, 1] : [0, 1, 0])), x = up.clone().cross(n).normalize(), o = new THREE.Group(); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n.clone().cross(x), n)); o.position.set(...p); root.add(o); return o;
-}
-const cylZ = (r0, r1, h, m, z, p, seg = 48) => mesh(new THREE.CylinderGeometry(r1, r0, h, seg).rotateX(Math.PI / 2), m, 0, 0, z, p);
-const label = (w, h, draw, p, x = 0, y = 0, z = .04, k = 40) => { const o = decal(tex(w, h, k, g => { g.fillStyle = g.strokeStyle = '#e9eaec'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineCap = g.lineJoin = 'round'; g.translate(w / 2, h / 2); draw(g); }), w, h, 0); p.add(o); o.position.set(x, y, z); return o; };
-const word = (s, size, w = 600, col) => g => { if (col) g.fillStyle = col; g.font = `${w} ${size}px ${SANS}`; g.fillText(s, 0, size * .06); };
-function button(o, id, r, draw, m = mBtn, h = 1.3) { cylZ(r + .55, r + .55, .3, mDark, .02, o); const k = new THREE.Group(); o.add(k); key(cylZ(r, r * .95, h, m, h / 2 - .1, k), id, k); key(mesh(new THREE.SphereGeometry(r * 2.4, 40, 8, 0, Math.PI * 2, 0, .4).rotateX(Math.PI / 2), m, 0, 0, h - .1 - r * 2.4 * Math.cos(.4), k), id, k); if (draw) label(r * 2, r * 2, draw, k, 0, 0, h - .1 + r * 2.4 * (1 - Math.cos(.4)) + .06); return k; }
+const on = surface(root, body);
 
 // ---------- 正面 ----------
 { const o = on('front', CX, 84); label(30, 8, g => { g.font = HEAVY.replace('{}', '6.6'); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText('Nikon', .15, .45); g.fillStyle = '#f4f5f6'; g.fillText('Nikon', 0, .25); }, o, 0, 0, .35); }
@@ -62,7 +41,6 @@ function button(o, id, r, draw, m = mBtn, h = 1.3) { cylZ(r + .55, r + .55, .3, 
 { const o = on('front', -47.6, 40); cylZ(2.5, 2.4, .5, mGloss, .1, o); }
 { const o = on('front', 53.2, 56.6); mesh(ext(rr(11.4, 5, 1), .2, .2), mDark, 0, 0, -.1, o); label(11, 5, g => { g.font = `700 4px ${SANS}`; g.fillStyle = '#d9dbde'; g.save(); g.scale(.82, 1); g.fillText('D5100', 0, .3); g.restore(); }, o, 0, 0, .4); }
 { const o = on('front', 50, 66.5); for (const x of [-1.6, 0, 1.6]) mesh(new THREE.CircleGeometry(.5, 16), mDark, x, 0, .06, o); }
-const BOLT = g => { g.beginPath(); [[.3, -1.3], [-.7, .2], [0, .2], [-.3, 1.3], [.8, -.3], [.1, -.3]].forEach(p => g.lineTo(...p)); g.fill(); };
 { const o = on('front', 41.6, 68.8); button(o, 'flash', 2.2, BOLT); label(4, 4, g => { g.lineWidth = .22; g.strokeRect(-1.4, -1.4, 2.8, 2.8); g.beginPath(); g.moveTo(-1.4, 1.4); g.lineTo(1.4, -1.4); g.stroke(); }, o, -1.6, 4.6); }
 { const o = on('front', 47, 50.5); button(o, 'fn', 2.2, g => { g.lineWidth = .24; g.beginPath(); g.arc(0, .1, 1.1, 0, 7); g.moveTo(0, .1); g.lineTo(0, -.6); g.stroke(); }); label(4, 3, word('Fn', 1.9), o, -.6, 3.9); }
 { const o = on('front', 48.6, 43.6); mesh(new THREE.SphereGeometry(1, 20, 12), phys({ color: 0xf5f5f3, roughness: .3 }), 0, 0, .1, o); }
@@ -76,10 +54,7 @@ const mirror = new THREE.Group(); mirror.position.set(0, 12, -30); mount.add(mir
 
 // ---------- 18-55 mm 鏡頭：r 為半徑、z 由鏡座量起 ----------
 const lens = new THREE.Group(), ringG = new THREE.Group(), nose = new THREE.Group(); lens.position.copy(mount.position); root.add(lens); lens.add(ringG, nose);
-const lathe = (pts, m, p, seg = 128) => mesh(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), seg).rotateX(Math.PI / 2), m, 0, 0, 0, p), mBarrel = phys({ color: 0x121214, roughness: .5 });
 lathe([[24, -2], [29.8, -2], [29.8, .3], [31, .4]], mChrome, lens); lathe([[30.8, .4], [32.6, 1], [34.2, 3], [35.2, 7], [35.6, 14], [35.7, 33], [35.4, 33.4], [30, 33.5]], mBarrel, lens);
-const ribs = (r0, r1, z0, z1, n, rows, id, p) => { // 滾花環：外圈凸條，可分段
-  const s = new THREE.Shape(), T = Math.PI * 2 / n; for (let i = 0; i < n; i++) for (const [f, r] of [[.02, r0], [.12, r1], [.78, r1], [.88, r0]]) { const a = (i + f) * T; i || f > .02 ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } const h = new THREE.Path(); h.absarc(0, 0, r0 - 2, 0, Math.PI * 2); s.holes.push(h); lathe([[r0 - 1, z0], [r0 + .02, z0], [r0 + .02, z1], [r0 - 1, z1]], mRub, p); const L = (z1 - z0) / rows; for (let k = 0; k < rows; k++) { const o = mesh(new THREE.ExtrudeGeometry(s, { depth: L - .7, bevelEnabled: false, curveSegments: 24 }), mRub, 0, 0, z0 + k * L + .35, p); if (id) key(o, id, p); } };
 lathe([[30, 33.7], [35.5, 33.7], [36, 34.2], [36, 62], [35.6, 62.6]], mBarrel, ringG); ribs(35.9, 36.7, 40, 61.5, 72, 5, 'zoom', ringG); lathe([[35, 62.4], [36.3, 62.6], [36.3, 63.4], [35, 63.6]], mChrome, ringG); lathe([[36, 63.6], [36, 65], [33.4, 69.4], [30.6, 70.2], [27, 70.2]], mBarrel, ringG);
 nose.userData.fixed = ringG.userData.fixed = 1; lathe([[28.4, 58], [28.4, 71]], mBarrel, nose); ribs(28.4, 29, 71, 78, 110, 1, null, nose); lathe([[28.4, 71], [28.6, 78], [28.9, 78.4], [28.9, 79.6], [28.4, 80], [26.4, 80], [26.2, 77.6], [25.8, 77.4]], mBarrel, nose); for (let i = 0; i < 4; i++) mesh(new THREE.TorusGeometry(26.3, .16, 8, 96), mDark, 0, 0, 78 + i * .5, nose);
 lathe([[26, 77.4], [20.4, 74.4], [20.2, 73.6]], phys({ color: 0x0b0b0c, roughness: .62 }), nose);
@@ -87,7 +62,6 @@ lathe([[26, 77.4], [20.4, 74.4], [20.2, 73.6]], phys({ color: 0x0b0b0c, roughnes
 { const g = tex(41, 41, 24, g => { g.translate(20.5, 20.5); const c = (x, y, r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, r); st.forEach(([a, f]) => q.addColorStop(a, f)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; c(0, 0, 20.4, [[0, '#050506'], [.45, '#08090a'], [.75, '#0b1410'], [1, '#020303']]); g.save(); g.beginPath(); g.arc(0, 0, 19.8, 0, 7); g.clip(); g.globalCompositeOperation = 'lighter'; for (const [x, y, r, f] of [[-13, -9, 15, 'rgba(38,92,66,.75)'], [13, 11, 13, 'rgba(24,70,48,.6)'], [-4, -3, 8, 'rgba(120,74,44,.5)'], [5, 4, 6, 'rgba(110,56,60,.45)']]) c(x, y, r, [[0, f], [1, 'rgba(0,0,0,0)']]); g.restore(); g.lineWidth = .3; for (const r of [8.6, 11.5, 15]) { g.strokeStyle = 'rgba(150,170,165,.16)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } c(0, 0, 4.4, [[0, '#ffb14a'], [.18, '#5b3418'], [.5, '#0a0706'], [1, 'rgba(0,0,0,0)']]); });
   mesh(new THREE.CircleGeometry(20.3, 72), new THREE.MeshBasicMaterial({ map: g }), 0, 0, 69.6, nose); const d = mesh(new THREE.SphereGeometry(34, 64, 24, 0, Math.PI * 2, 0, .635).rotateX(Math.PI / 2), phys({ color: 0, roughness: .01, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, iridescence: 1, iridescenceIOR: 1.7, envMapIntensity: .42 }), 0, 0, 73.7 - 34, nose); d.castShadow = false; }
 // 鏡身標示：環繞在圓柱面上
-const wrap = (r, z, len, arc0, w, draw, p) => { const t = tex(w, len, 30, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g); }); const a = w / r, o = mesh(new THREE.CylinderGeometry(r, r, len, 48, 1, true, Math.PI + arc0 - a / 2, a).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), 0, 0, z, p); o.castShadow = o.receiveShadow = false; return o; };
 wrap(36.05, 36.6, 4, 0, 110, g => { g.fillStyle = '#f0f0ee'; g.font = `600 2.8px ${SANS}`; [[18, 86], [24, 74], [35, 55], [45, 39], [55, 25]].forEach(([s, x]) => g.fillText(s, x, 2)); }, ringG);
 wrap(35.78, 20, 16, 0, 60, g => { g.fillStyle = '#c9a653'; g.font = `italic 800 3.6px ${SANS}`; g.fillText('Nikon', 24, 6); g.fillRect(31, 3.9, 8, 4.2); g.fillStyle = '#111'; g.font = `800 3.4px ${SANS}`; g.fillText('DX', 35, 6.2); g.fillStyle = '#c9a653'; g.fillRect(14, 9.2, 32, .3); g.font = `600 2.3px ${SANS}`; g.fillText('AF-S NIKKOR 18-55mm 1:3.5-5.6G', 30, 11.6, 34); g.strokeStyle = '#c9a653'; g.lineWidth = .25; g.strokeRect(3.4, 4.6, 7.4, 5.6); g.font = `600 3.6px ${SANS}`; g.fillText('VR', 7.1, 7.6); g.beginPath(); g.fillStyle = '#fff'; g.arc(30, 1.1, .55, 0, 7); g.fill(); }, lens);
 { const o = new THREE.Group(); o.position.set(35.3, 2, 17); o.rotation.y = Math.PI / 2; lens.add(o); mesh(new RoundedBoxGeometry(12, 28, 2.4, 5, 1), mBarrel, 0, 0, 0, o); for (const [y, a, b, t] of [[6, 'A', 'M', ''], [-7.6, 'ON', 'OFF', 'VR']]) { mesh(ext(rr(7, 2.6, 1), .1), mDark, 0, y, 1.15, o); mesh(new RoundedBoxGeometry(3, 2.2, 1.4, 4, .4), mBtn, -1.7, y, 1.6, o); label(11, 6, g => { g.font = `600 1.9px ${SANS}`; g.fillText(a, -3, 1.4); g.fillText(b, 3, 1.4); g.fillText(t, 0, -1.4); }, o, 0, y + 3.6, 1.24); } }
@@ -136,10 +110,10 @@ for (const s of [-1, 1]) { const o = new THREE.Group(); o.position.set(s * 61.9,
 { const o = on('left', -12, 27, 1); label(26, 42, g => { g.strokeStyle = '#030304'; g.lineWidth = .4; g.beginPath(); g.moveTo(-13, -13); g.lineTo(5, -13); g.lineTo(5, 13); g.lineTo(-13, 13); g.stroke(); g.lineWidth = .5; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(-1.5, -6 + i * 2); g.lineTo(4, -6 + i * 2); g.stroke(); } }, o, 0, 0, .12); }
 { const o = on('bottom', CX, 2, 1); mesh(new THREE.RingGeometry(3.1, 5, 40), mSteel, 0, 0, .1, o); mesh(new THREE.CircleGeometry(3.2, 40), mDark, 0, 0, .05, o); const p = on('bottom', 3, -14, 1); mesh(new THREE.ShapeGeometry(rr(25, 13, 1)), mDark, 0, 0, .1, p); label(24, 12, g => { g.font = `600 1.6px ${SANS}`; ['D5100   7.4 V', 'Fan-made web replica', 'Not a Nikon product', '128 x 97 x 79 mm   560 g'].forEach((s, i) => g.fillText(s, 0, -3.9 + i * 2.6)); }, p, 0, 0, .16); const b = on('bottom', -46, 4, 1); label(30, 44, g => { g.strokeStyle = '#030304'; g.lineWidth = .4; g.beginPath(); g.roundRect(-10, -15, 20, 30, 3); g.stroke(); g.beginPath(); g.roundRect(-6, 8, 5, 4, 1); g.stroke(); }, b, 0, 0, .15); for (let i = 0; i < 7; i++) for (const x of [36, 48]) mesh(new THREE.BoxGeometry(10, .5, .2), mDark, 0, 0, .05, on('bottom', x, -17 + i * 2.6, 1)); }
 
-let os, up = 0, turn = 0, spinT = 0, ex = 0, mir = 0; start({
+let os, up = 0, turn = 0, spinT = 0, ex = 0, mir = 0, last = 0; start({
   spec: { id: 'd5100', name: 'D5100' }, createOS: (s, h) => os = createSlr(s, h), touch: { w: 61, h: 45.75, W: SW, H: SH }, colors: { black: { label: '黑', swatch: '#1a1a1c' } }, half: 58, wide: 72, fov: 15, widen: 42, deep: 150, lcd, led: mLed, glow, cover: hinge, coverView: 'back', ringView: null, shade: [2.7, 1.15], travel: .5,
   splitX: { dial: ['d-', 'd+'], wheel: ['w-', 'w+'], zoom: ['v+', 'v-'] }, keymap: { ' ': 'shutter', Escape: 'back', p: 'power', v: 'lv', r: 'play', m: 'menu', i: 'i', f: 'flash', e: 'eye', x: 'ev', b: 'rec', t: 'trash', n: 'info', '[': 'd-', ']': 'd+', ',': 'w-', '.': 'w+', z: 'z+' },
-  moveCover(v) { const front = Math.cos(phone.rotation.y) > 0; hinge.rotation.y = -Math.PI * v; const want = v > .6 && !front ? 1 : 0; turn += (want - turn) * .12; flap.rotation.x = Math.PI * turn; const flip = turn > .5; if (flip !== os.flip) { os.flip = flip; lcd.t.rotation = flip ? Math.PI : 0; } phone.position.x = -38 * v * Math.cos(phone.rotation.y); phone.position.z = 0; },
+  moveCover(v) { const front = Math.cos(phone.rotation.y) > 0; hinge.rotation.y = -Math.PI * v; const want = v > .6 && !front ? 1 : 0; const t = performance.now(); turn += (want - turn) * (1 - Math.exp((last - t) * .0075)); last = t; flap.rotation.x = Math.PI * turn; const flip = turn > .5; if (flip !== os.flip) { os.flip = flip; lcd.t.rotation = flip ? Math.PI : 0; } phone.position.x = -38 * v * Math.cos(phone.rotation.y); phone.position.z = 0; },
   moveDock(v) { const a = Math.min(1, v * 2.6), b = Math.max(0, (v - .3) / .7); lens.rotation.z = -a * 1.1; lens.position.set(CX + b * 26, LY - b * 58, MZ + b * 46); lens.visible = v < .985; },
   paint() {},
   light() { up += ((os.flashUp ? 1 : 0) - up) * .22; lid.rotation.x = -1.42 * up; const d = os.modeIdx * Math.PI * 2 / MODES.length; let q = (d - dial.rotation.z) % (Math.PI * 2); if (q > Math.PI) q -= Math.PI * 2; if (q < -Math.PI) q += Math.PI * 2; dial.rotation.z += q * .25; spinT += (os.wheel * .28 - spinT) * .3; wheel.userData.spin.rotation.z = spinT; collar.rotation.z += ((os.lit() ? 0 : -.5) - collar.rotation.z) * .3; const t = os.zoomT; ringG.rotation.z += ((t - .5) * 1.1 - ringG.rotation.z) * .4; ex = Math.abs(t - .45) * 9; nose.position.z = ex; mir += ((os.mirror ? 1 : 0) - mir) * .5; mirror.rotation.x = -.72 * (1 - mir) - 1.5 * mir; mBusy.emissiveIntensity = os.writing ? 4 : 0; },
