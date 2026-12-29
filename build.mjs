@@ -14,13 +14,16 @@ const MODELS = {
   xperiamini: { name: 'XPERIA mini', keys: touchKeys() },
   iphone4s: { name: 'iPhone 4S', keys: touchKeys(row('S', '靜音開關'), '') },
   iphone5s: { name: 'iPhone 5s', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖') },
+  iphone6s: { name: 'iPhone 6s', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
+  iphone8: { name: 'iPhone 8', dock: true, keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
+  iphone12pro: { name: 'iPhone 12 Pro', dock: '磁吸充電', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
 };
 const html = readFileSync('src/index.html', 'utf8');
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
   const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}>${v.name}</a>`).join('');
-  const page = html.replaceAll('{{NAME}}', m.name).replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
+  const page = html.replaceAll('{{NAME}}', m.name).replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
   writeFileSync(`${id}.html`, page);
   console.log(`${id}.html`, (page.length / 1024).toFixed(0) + ' KB');
 }));

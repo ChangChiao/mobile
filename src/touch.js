@@ -1,4 +1,4 @@
-// 原創觸控系統，有「拾光桌面」（海岸）、「極光口袋」（spec.skin = 'aurora'）、「摺紙日和」（'paper'）、「雨窗」（'rain'）四種外觀；spec.h 為螢幕邏輯高度（預設 480）；spec.softBack 為沒有實體返回鍵的機型在畫面上加返回鈕，spec.touchId 可按住主畫面鍵解鎖。介面、圖示、桌布與遊戲皆為自行設計，未沿用任何既有手機介面。
+// 原創觸控系統，有「拾光桌面」（海岸）、「極光口袋」（spec.skin = 'aurora'）、「摺紙日和」（'paper'）、「雨窗」（'rain'）、「溫室」（'garden'）、「水族箱」（'tank'）、「夜市」（'market'）七種外觀；spec.inset 為瀏海全螢幕（上下留安全區、底部上滑回主畫面），spec.faceId 模擬臉部解鎖，spec.qi 支援無線充電，spec.press 可長按桌面 App 叫出捷徑（模擬重壓）；spec.h 為螢幕邏輯高度（預設 480）；spec.softBack 為沒有實體返回鍵的機型在畫面上加返回鈕，spec.touchId 可按住主畫面鍵解鎖。介面、圖示、桌布與遊戲皆為自行設計，未沿用任何既有手機介面。
 import * as A from './audio.js';
 
 export const TW = 320, TH = 480;
@@ -10,11 +10,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WEEK = '日一二三四�
 
 const PAPER = { INK: '#2a2430', SAND: '#f7f2ea', TEAL: '#3d3350', CORAL: '#d94f2b', SUN: '#ffb84a', PALE: '#e6dccd', CARD: '#ffffff', KEYD: '#c9bcab', KEYB: '#ddd2c2', DUSK: '#d94f2b', DEEP: '#241d33' };
 const RAIN = { INK: '#14252b', SAND: '#eef3f2', TEAL: '#1f4a55', CORAL: '#c2544a', SUN: '#f2c14e', PALE: '#d3dfde', CARD: '#ffffff', KEYD: '#aebfbf', KEYB: '#c6d4d3', DUSK: '#5b4a6b', DEEP: '#10242b' };
+const GARDEN = { INK: '#1f2f27', SAND: '#f3f3ea', TEAL: '#2f5d48', CORAL: '#c9543f', SUN: '#f3c95b', PALE: '#dcdfcd', CARD: '#ffffff', KEYD: '#b9c2a9', KEYB: '#d0d6c2', DUSK: '#8a5a6a', DEEP: '#173327' };
+const TANK = { INK: '#10263a', SAND: '#eef4f4', TEAL: '#175a78', CORAL: '#d9543f', SUN: '#ffcf6b', PALE: '#cfe0e3', CARD: '#ffffff', KEYD: '#a9c0c8', KEYB: '#c3d5da', DUSK: '#2a7f86', DEEP: '#0b2c45' };
+const NIGHT = { INK: '#221a2b', SAND: '#f6f1ea', TEAL: '#3b2352', CORAL: '#d9433f', SUN: '#ffc94d', PALE: '#e6dccf', CARD: '#ffffff', KEYD: '#bfb2ab', KEYB: '#d6cbc4', DUSK: '#8c2f4f', DEEP: '#1a1030' };
 
 export function createTouch(spec, hw) {
-  const TH = spec.h || 480, E = TH - 480; // E：比 3:2 螢幕多出來的高度，靠下的元件都往下移 E
-  const AU = spec.skin === 'aurora', PA = spec.skin === 'paper', RN = spec.skin === 'rain', { INK, SAND, TEAL, CORAL, SUN, PALE, CARD, KEYD, KEYB, DUSK, DEEP } = AU ? AURORA : PA ? PAPER : RN ? RAIN : COAST;
-  let c, now = 0, power = 'boot', bootAt = 0, lastTouch = 0, zones = [], stack = [], toast = null, torch = false, shade = 0, shadeTo = 0, P = null, wall = null, locked = true, lockY = 0, fp = -1e5;
+  const SA = spec.inset ? 16 : 0, SB = spec.inset ? 14 : 0, TH = (spec.h || 480) - SA - SB, E = TH - 480; // E：比 3:2 螢幕多出來的高度，靠下的元件都往下移 E
+  const AU = spec.skin === 'aurora', PA = spec.skin === 'paper', RN = spec.skin === 'rain', GD = spec.skin === 'garden', TK = spec.skin === 'tank', NM = spec.skin === 'market', { INK, SAND, TEAL, CORAL, SUN, PALE, CARD, KEYD, KEYB, DUSK, DEEP } = AU ? AURORA : PA ? PAPER : RN ? RAIN : GD ? GARDEN : TK ? TANK : NM ? NIGHT : COAST;
+  let c, now = 0, power = 'boot', bootAt = 0, lastTouch = 0, zones = [], stack = [], toast = null, torch = false, shade = 0, shadeTo = 0, P = null, wall = null, locked = true, lockY = 0, fp = -1e5, peek = null, qi = false, qiAt = -1e5, bat = 62;
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(spec.id + '.' + k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(spec.id + '.' + k, JSON.stringify(v)); } catch { /* 私密模式 */ } };
   const st = { ring: load('ring', 1), best: load('best', 0), bright: 1 }, photos = [], log = [];
   const contacts = [['小安', '0900-000-123'], ['老家', '02-5550-0147'], ['阿哲', '0900-000-456'], ['美術社', '02-5550-0188'], ['巷口早餐', '02-5550-0162'], ['語音信箱', '123']];
@@ -32,7 +35,7 @@ export function createTouch(spec, hw) {
   const wrap = (s, w, size = 15) => { c.font = `400 ${size}px ${FONT}`; const o = []; let l = ''; for (const ch of s) { if (ch === '\n' || c.measureText(l + ch).width > w) { o.push(l); l = ch === '\n' ? '' : ch; } else l += ch; } o.push(l); return o; };
   const rect = (x, y, w, h, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
   const grad = (y0, y1, ...cs) => { const g = c.createLinearGradient(0, y0, 0, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g; };
-  const zone = (x, y, w, h, fn) => { zones.push({ x, y, w, h, fn }); return !!P && !P.moved && P.x >= x && P.x < x + w && P.y >= y && P.y < y + h; };
+  const zone = (x, y, w, h, fn, hold) => { zones.push({ x, y, w, h, fn, hold }); return !!P && !P.moved && P.x >= x && P.x < x + w && P.y >= y && P.y < y + h; };
   const button = (s, x, y, w, h, fn, { bg = TEAL, color = '#fff', size = 15, r = 8 } = {}) => { const on = zone(x, y, w, h, fn); rect(x, y, w, h, bg, r); if (on) rect(x, y, w, h, 'rgba(0,0,0,.2)', r); txt(s, x + w / 2, y + h / 2 + .5, { size, color, align: 'center', bold: 1 }); };
 
   // 圖示：手繪感的雙色剪影，畫在不規則卵石形底上
@@ -47,12 +50,15 @@ export function createTouch(spec, hw) {
     kite() { c.moveTo(2, -12); c.lineTo(10, -3); c.lineTo(0, 6); c.lineTo(-6, -5); c.closePath(); c.moveTo(2, -12); c.lineTo(0, 6); c.moveTo(-6, -5); c.lineTo(10, -3); c.moveTo(0, 6); c.quadraticCurveTo(-8, 6, -5, 10); c.quadraticCurveTo(-3, 13, -10, 12); },
     mirror() { c.moveTo(-12, 3); c.lineTo(0, 3); c.lineTo(0, -11); c.moveTo(-6, 9); c.lineTo(6, -3); c.moveTo(-3.5, -7.5); c.lineTo(0, -11); c.lineTo(3.5, -7.5); },
     drop() { c.moveTo(-3, -12); c.bezierCurveTo(-5, -5, -11, -1, -11, 5); c.arc(-3, 5, 8, Math.PI, 0, true); c.bezierCurveTo(5, -1, -1, -5, -3, -12); c.moveTo(-7, 6); c.arc(-3, 5, 4, Math.PI * .95, Math.PI * .5, true); c.moveTo(11.5, -5); c.arc(8.5, -5, 3, 0, 7); },
+    pin() { for (const [x, y] of [[-7, -7], [2, -7], [-2.5, 0], [6.5, 0], [-7, 7]]) { c.moveTo(x + 1.5, y); c.arc(x, y, 1.5, 0, 7); } c.moveTo(6.5, 7.5); c.arc(2.5, 7.5, 4, 0, 7); c.moveTo(11, -11); c.lineTo(11, 11); },
+    link() { for (const [x, y] of [[-8, 6], [0, -7], [8, 5]]) { c.moveTo(x + 4, y); c.arc(x, y, 4, 0, 7); } c.moveTo(-6, 2.5); c.lineTo(-2, -3.6); c.moveTo(2, -3.6); c.lineTo(6, 1.6); },
+    bee() { c.ellipse(0, 3, 9, 6, 0, 0, 7); c.moveTo(-3, -2.5); c.lineTo(-3, 8.5); c.moveTo(3, -2.5); c.lineTo(3, 8.5); c.moveTo(-1, -3); c.bezierCurveTo(-11, -6, -8, -14, -1, -3); c.bezierCurveTo(0, -15, 9, -12, -1, -3); c.moveTo(9, 3); c.lineTo(12, 3); },
     tune() { for (const [x, y] of [[-8, 3], [0, -5], [8, 1]]) { c.moveTo(x, -10); c.lineTo(x, y - 2.6); c.moveTo(x + 2.6, y); c.arc(x, y, 2.6, 0, 7); c.moveTo(x, y + 2.6); c.lineTo(x, 10); } }, all() { for (const x of [-7, 0, 7]) for (const y of [-7, 0, 7]) { c.moveTo(x + 1.6, y); c.arc(x, y, 1.6, 0, 7); } },
   };
   const glyph = (id, x, y, k = 1, color = '#fff', lw = 2) => { c.save(); c.translate(x, y); c.scale(k, k); c.beginPath(); G[id](); c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = color; c.stroke(); c.restore(); };
   function pebble(x, y, r, seed, f) { c.fillStyle = f; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI * 2, q = r * (1 + .07 * Math.sin(seed * 3.1 + (i % 8) * 2.3)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q; if (!i) c.moveTo(px, py); else { const b = a - Math.PI / 8, m = r * 1.13; c.quadraticCurveTo(x + Math.cos(b) * m, y + Math.sin(b) * m, px, py); } } c.fill(); }
-  const APPS = [['phone', '電話', '#2f8f6b', () => dialer()], ['chat', '訊息', '#d9774a', () => chatList()], ['people', '聯絡人', '#8a6bb0', () => people()], ['camera', '相機', '#3c6e9e', () => camera()], ['photo', '相簿', '#c25a72', () => gallery()], ['music', '音樂', '#b8892f', () => music()], ['draw', '塗鴉', '#4c8f99', () => sketch()], AU ? ['kite', '雲上風箏', '#256d86', () => kite()] : PA ? ['mirror', '摺光', '#256d86', () => mirrors()] : RN ? ['drop', '滾雨珠', '#256d86', () => drops()] : ['boat', '漣漪小船', '#256d86', () => ripple()], ['calc', '計算機', '#6d7b4a', () => calc()], ['timer', '計時', '#a3573b', () => timer()], ['tune', '設定', '#56636b', () => settings()]];
-  const appIcon = (i, x, y) => { const [id, name, col, open] = APPS[i], on = zone(x - 36, y - 32, 72, 78, () => push(open())); pebble(x, y + 2, 26, i, 'rgba(0,0,0,.22)'); pebble(x, y, 26, i, col); if (on) pebble(x, y, 26, i, 'rgba(255,255,255,.3)'); glyph(id, x, y); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 8; txt(name, x, y + 39, { size: 12.5, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent'; };
+  const APPS = [['phone', '電話', '#2f8f6b', () => dialer()], ['chat', '訊息', '#d9774a', () => chatList()], ['people', '聯絡人', '#8a6bb0', () => people()], ['camera', '相機', '#3c6e9e', () => camera()], ['photo', '相簿', '#c25a72', () => gallery()], ['music', '音樂', '#b8892f', () => music()], ['draw', '塗鴉', '#4c8f99', () => sketch()], AU ? ['kite', '雲上風箏', '#256d86', () => kite()] : PA ? ['mirror', '摺光', '#256d86', () => mirrors()] : RN ? ['drop', '滾雨珠', '#256d86', () => drops()] : GD ? ['bee', '引蜂', '#256d86', () => bees()] : TK ? ['link', '連泡泡', '#7a5aa6', () => links()] : NM ? ['pin', '彈珠台', '#b0413e', () => pins()] : ['boat', '漣漪小船', '#256d86', () => ripple()], ['calc', '計算機', '#6d7b4a', () => calc()], ['timer', '計時', '#a3573b', () => timer()], ['tune', '設定', '#56636b', () => settings()]];
+  const appIcon = (i, x, y) => { const [id, name, col, open] = APPS[i], on = zone(x - 36, y - 32, 72, 78, () => push(open()), () => quick(i)); pebble(x, y + 2, 26, i, 'rgba(0,0,0,.22)'); pebble(x, y, 26, i, col); if (on) pebble(x, y, 26, i, 'rgba(255,255,255,.3)'); glyph(id, x, y); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 8; txt(name, x, y + 39, { size: 12.5, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent'; };
 
   // ---------- 桌布：隨時間變色的海岸 ----------
   function coast(lift = 0) {
@@ -82,10 +88,60 @@ export function createTouch(spec, hw) {
   }
   function bead(x, y, r) { c.fillStyle = 'rgba(12,28,36,.28)'; c.beginPath(); c.ellipse(x, y, r, r * 1.12, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.26)'; c.beginPath(); c.ellipse(x, y + r * .3, r * .72, r * .68, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(x - r * .34, y - r * .42, r * .2, 0, 7); c.fill(); }
   function rain() { c.drawImage(scene(), 0, 0, TW, TH); for (const d of RD) { const y = d.v ? (d.y + now * .001 * d.v) % (TH + 60) - 20 : d.y % TH, x = d.x + (d.v ? Math.sin(y * .05 + d.x) * 3 : 0); if (d.v) rect(x - 1, y - 46, 2, 44, grad(y - 46, y, 'rgba(255,255,255,0)', 'rgba(255,255,255,.28)')); bead(x, y, d.r); } }
-  const backdrop = () => { if (wall) { c.drawImage(wall, 0, 0, TW, TH); rect(0, 0, TW, TH, 'rgba(0,0,0,.12)'); } else AU ? aurora() : PA ? facets() : RN ? rain() : coast(); };
+  // 溫室：玻璃屋頂與隨風擺動的葉子，顏色隨早晚變化
+  function blade(x, y, len, a, w, f, vein) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = f; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(len * .25, -w, len * .7, -w * .9, len, 0); c.bezierCurveTo(len * .7, w * .9, len * .25, w, 0, 0); c.fill(); if (vein) { c.strokeStyle = vein; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * .92, 0); c.stroke(); } c.restore(); }
+  function green() {
+    const h = new Date().getHours(), night = h < 6 || h >= 18; rect(0, 0, TW, TH, grad(0, TH, ...(night ? ['#0d2427', '#1a4039', '#2f5a46'] : ['#2f6f66', '#5a937a', '#a9b47c'])));
+    c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 2; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(160 + i * 34, -4); c.lineTo(160 + i * 92, 250); c.stroke(); } for (const y of [70, 160, 250]) { c.beginPath(); c.moveTo(0, y + 14); c.quadraticCurveTo(160, y - 14, 320, y + 14); c.stroke(); }
+    for (let i = 0; i < 16; i++) { const L = i % 2, k = i >> 1, sw = Math.sin(now * .0007 + i * 1.7) * .05; blade(L ? 330 : -10, TH - 10 - k * 34, 130 - k * 9, (L ? Math.PI + .5 + k * .05 : -.5 - k * .05) + sw, 17, night ? ['#0f3029', '#164036', '#0c2823'][i % 3] : ['#1f5a48', '#2b6d53', '#17493c'][i % 3], 'rgba(255,255,255,.08)'); }
+    for (let i = 0; i < 9; i++) { const x = (i * 47 + now * .006 * (1 + i % 3)) % 340 - 10, y = 90 + i * 53 % (TH - 180) + Math.sin(now * .001 + i) * 12; c.fillStyle = `rgba(255,240,180,${.25 + .2 * Math.sin(now * .002 + i)})`; c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fill(); }
+  }
+  function flower(x, y, r, open, col, n = 7) { // open 0..1：花苞到盛開
+    for (const [k, q, f] of [[0, 1, col], [.5, .72, 'rgba(255,255,255,.32)']]) for (let i = 0; i < n; i++) { const a = (i + k) / n * Math.PI * 2 - Math.PI / 2; blade(x + Math.cos(a) * r * .1, y + Math.sin(a) * r * .1, r * q * (.42 + .58 * open), a, r * (.1 + .2 * open), f, 'rgba(120,30,50,.18)'); }
+    c.fillStyle = SUN; c.beginPath(); c.arc(x, y, r * (.13 + .08 * open), 0, 7); c.fill();
+  }
+  // 水族箱：lit 0..1 是燈的亮度，解鎖時拉燈繩點亮
+  function fish(x, y, len, dir, col, sw = 0) { // dir 1 朝右；(x, y) 為身體中心
+    c.save(); c.translate(x, y); c.scale(dir * len / 140, len / 140); c.fillStyle = col; const t = sw * 9;
+    c.beginPath(); c.moveTo(-46, 0); c.quadraticCurveTo(-62, -10 + t, -80, -26 + t); c.quadraticCurveTo(-72, t, -80, 26 + t); c.quadraticCurveTo(-62, 10 + t, -46, 0); c.fill();
+    c.beginPath(); c.moveTo(-18, -26); c.quadraticCurveTo(-4, -44, 24, -38); c.quadraticCurveTo(16, -30, 22, -24); c.fill(); c.beginPath(); c.moveTo(-10, 26); c.quadraticCurveTo(-14, 38, -2, 42); c.quadraticCurveTo(6, 34, 12, 26); c.fill();
+    c.beginPath(); c.moveTo(-58, 0); c.bezierCurveTo(-36, -36, 26, -40, 62, -4); c.quadraticCurveTo(66, 0, 62, 4); c.bezierCurveTo(26, 40, -36, 36, -58, 0); c.fill(); c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(-50, 0); c.bezierCurveTo(-34, -30, 24, -34, 58, -4); c.bezierCurveTo(20, -20, -24, -16, -50, 0); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(50, -5, 4.6, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(51, -5, 2.4, 0, 7); c.fill(); c.restore();
+  }
+  function bubble(x, y, r, a = .5) { c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = Math.max(1, r * .12); c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.fillStyle = `rgba(255,255,255,${a * .25})`; c.fill(); c.fillStyle = `rgba(255,255,255,${Math.min(1, a * 1.5)})`; c.beginPath(); c.arc(x - r * .38, y - r * .4, r * .18, 0, 7); c.fill(); }
+  function tank(lit = 1) {
+    const h = new Date().getHours(), night = h < 6 || h >= 18; rect(0, 0, TW, TH, grad(0, TH, ...(night ? ['#14507a', '#0e3a63', '#0a2747'] : ['#4fb3c4', '#2487a6', '#155f86'])));
+    for (let i = 0; i < 5; i++) { const x = 20 + i * 70 + Math.sin(now * .0003 + i) * 22; c.fillStyle = grad(0, TH * .75, 'rgba(255,255,255,.15)', 'rgba(255,255,255,0)'); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 26, 0); c.lineTo(x + 78, TH * .75); c.lineTo(x - 22, TH * .75); c.fill(); }
+    for (let i = 0; i < 4; i++) { const d = i % 2 ? 1 : -1, sp = 10 + i * 4, q = (i * 131 + now * .001 * sp) % 420 - 50; fish(d > 0 ? q : TW - q, 190 + i * 71 % (TH - 330) + Math.sin(now * .001 + i) * 8, 34 - i * 3, d, 'rgba(8,50,78,.3)', Math.sin(now * .008 + i)); }
+    c.lineCap = 'round'; for (let i = 0; i < 12; i++) { const L = i < 6, x = L ? 6 + i * 13 : TW - 6 - (i - 6) * 13, H = 170 - i % 6 * 22, sw = Math.sin(now * .0009 + i * .9) * 10; c.strokeStyle = ['#1f7a68', '#2a8f6e', '#176457'][i % 3]; c.lineWidth = 8 - i % 6 * .7; c.beginPath(); c.moveTo(x, TH); c.bezierCurveTo(x - 9, TH - H * .4, x + 11, TH - H * .6, x + sw, TH - H); c.stroke(); }
+    c.fillStyle = night ? '#8f7d5c' : '#d9c08c'; c.beginPath(); c.moveTo(0, TH); c.lineTo(0, TH - 34); c.quadraticCurveTo(90, TH - 52, 180, TH - 36); c.quadraticCurveTo(250, TH - 24, TW, TH - 40); c.lineTo(TW, TH); c.fill();
+    for (let i = 0; i < 12; i++) { const y = TH - 30 - (now * .028 * (1 + i % 3 * .4) + i * 97) % (TH + 20); bubble([64, 236, 292][i % 3] + Math.sin(y * .04 + i) * 7, y, 2.5 + i * 5 % 5, .45); }
+    if (lit < 1) rect(0, 0, TW, TH, `rgba(3,14,28,${.74 * (1 - lit)})`);
+  }
+  // 夜市：燈籠串、遠處燈火與攤位遮陽棚
+  const LIT = Array.from({ length: 26 }, (_, i) => ({ x: i * 73 % 330 - 5, y: i * 41 % 150, r: 4 + i * 7 % 11, k: i % 4 }));
+  function lantern(x, y, r, a) { c.save(); c.translate(x, y); c.rotate(a); c.shadowColor = '#ff8a3c'; c.shadowBlur = 14; c.fillStyle = '#e8492f'; c.beginPath(); c.ellipse(0, r + 4, r, r * .86, 0, 0, 7); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = 'rgba(255,214,110,.65)'; c.beginPath(); c.ellipse(0, r + 4, r * .45, r * .8, 0, 0, 7); c.fill(); rect(-r * .45, 2, r * .9, 2.5, '#5a2a16'); rect(-r * .45, r * 1.86 + 3, r * .9, 2.5, '#5a2a16'); c.restore(); }
+  function market() {
+    rect(0, 0, TW, TH, grad(0, TH, '#080a1c', '#1b1136', '#41203f')); for (let i = 0; i < 9; i++) { const h = 150 + i * 67 % 120, x = i * 38 - 12; rect(x, TH - 90 - h, 34, h + 90, i % 2 ? '#120c28' : '#170f30'); for (let k = 0; k < 6; k++) if ((i * 5 + k * 3) % 4 === 0) rect(x + 6 + k % 2 * 12, TH - 80 - h + k * 20, 7, 9, 'rgba(255,205,120,.4)'); }
+    for (const o of LIT) { c.fillStyle = ['rgba(255,170,70,', 'rgba(255,90,90,', 'rgba(90,200,220,', 'rgba(255,225,150,'][o.k] + (.13 + .05 * Math.sin(now * .001 + o.x)) + ')'; c.beginPath(); c.arc(o.x, TH - 250 + o.y, o.r, 0, 7); c.fill(); }
+    c.strokeStyle = 'rgba(255,220,170,.4)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 14); c.quadraticCurveTo(160, 58, 320, 14); c.stroke(); for (let i = 0; i < 7; i++) { const q = (i + .5) / 7; lantern(q * 320, 14 + 88 * q * (1 - q), 8, Math.sin(now * .0012 + i) * .1); }
+    for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#efe3d0' : '#c93a36'; c.beginPath(); c.moveTo(i * 32, TH - 92); c.lineTo(i * 32 + 32, TH - 92); c.lineTo(i * 32 + 32, TH - 64); c.arc(i * 32 + 16, TH - 64, 16, 0, Math.PI); c.fill(); } rect(0, TH - 92, TW, 40, 'rgba(10,6,24,.35)');
+  }
+  function sign(x, y, w, h, i, on) { // 直式燈箱招牌
+    const [id, name, col] = APPS[i], f = i === 5 && Math.sin(now * .013) * Math.sin(now * .0031) > .82 ? .55 : 1; rect(x - w / 2 + 8, y - 8, 4, 10, '#6d6478'); rect(x + w / 2 - 12, y - 8, 4, 10, '#6d6478'); c.save(); c.shadowColor = col; c.shadowBlur = on ? 30 : 16; rect(x - w / 2, y, w, h, '#1a1326', 9); c.restore(); c.globalAlpha = f; rect(x - w / 2 + 3, y + 3, w - 6, h - 6, col, 7); rect(x - w / 2 + 3, y + 3, w - 6, h - 6, grad(y, y + h, 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)', 'rgba(0,0,0,.18)'), 7); c.strokeStyle = 'rgba(255,244,214,.85)'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(x - w / 2 + 7, y + 7, w - 14, h - 14, 5); c.stroke(); glyph(id, x, y + 33, 1); const n = name.length, y0 = y + 58 + (h - 66) / 2; [...name].forEach((ch, k) => txt(ch, x, y0 + (k - (n - 1) / 2) * 28, { size: 23, color: '#fff', align: 'center', bold: 1 })); c.globalAlpha = 1; if (on) rect(x - w / 2, y, w, h, 'rgba(255,255,255,.22)', 9);
+  }
+  function shutter(b) { // 鐵捲門，b 為下緣位置
+    c.save(); c.translate(0, b - TH); rect(0, -20, TW, TH + 20, '#53616e'); for (let y = -8; y < TH - 24; y += 21) { rect(0, y, TW, 13, 'rgba(255,255,255,.09)'); rect(0, y + 17, TW, 4, 'rgba(0,0,0,.24)'); } const d = new Date();
+    c.globalAlpha = .93; c.fillStyle = '#c93a36'; c.beginPath(); c.moveTo(62, 400); c.lineTo(258, 400); c.bezierCurveTo(252, 478, 214, 500, 160, 500); c.bezierCurveTo(106, 500, 68, 478, 62, 400); c.fill(); rect(118, 498, 84, 14, '#a82d2c', 4); rect(64, 408, 192, 9, '#f2e6d2'); c.strokeStyle = '#f0c14d'; c.lineWidth = 6; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(82 + i * 26, 400, 15, Math.PI, 0); c.stroke(); } c.fillStyle = '#f7efe2'; c.beginPath(); c.arc(206, 384, 17, 0, 7); c.fill(); c.fillStyle = '#f0a13a'; c.beginPath(); c.arc(206, 384, 8, 0, 7); c.fill(); c.strokeStyle = '#2b2530'; c.lineWidth = 5; for (const k of [0, 13]) { c.beginPath(); c.moveTo(104 + k, 392); c.lineTo(66 + k * 1.6, 300); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; for (let i = 0; i < 3; i++) { const x = 140 + i * 34; c.beginPath(); c.moveTo(x, 356); c.bezierCurveTo(x - 14, 336, x + 14, 322, x, 298 + Math.sin(now * .002 + i) * 5); c.stroke(); } c.globalAlpha = 1;
+    txt(hm(d), 160, 132, { size: 82, color: '#fff', align: 'center' }); txt(qi ? `充電中　${bat | 0}%` : `${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 192, { size: 18, color: '#fff', align: 'center', bold: 1 }); rect(0, TH - 26, TW, 26 + SB, '#2a333c'); rect(0, TH - 26, TW, 2, 'rgba(255,255,255,.25)'); rect(128, TH - 18, 64, 9, '#0f1418', 4); c.restore();
+  }
+  const backdrop = () => { if (wall) { c.drawImage(wall, 0, 0, TW, TH); rect(0, 0, TW, TH, 'rgba(0,0,0,.12)'); } else AU ? aurora() : PA ? facets() : RN ? rain() : GD ? green() : TK ? tank() : NM ? market() : coast(); };
+  let stat = false;
   function status(dark) {
+    if (SA) { stat = true; return; } // 瀏海機型的狀態列最後才畫在兩側
     const f = dark ? INK : '#fff'; if (!dark) rect(0, 0, TW, 22, 'rgba(8,20,24,.45)');
-    txt(hm(new Date()), TW - 6, 11, { size: 13, color: f, align: 'right', bold: 1 }); c.strokeStyle = f; c.lineWidth = 1.2; c.strokeRect(246, 6, 19, 10); rect(248, 8, 12, 6, f); rect(265.5, 9, 2, 4, f); for (let i = 0; i < 4; i++) rect(222 + i * 5, 15 - i * 3, 3, 2 + i * 3, f);
+    txt(hm(new Date()), TW - 6, 11, { size: 13, color: f, align: 'right', bold: 1 }); c.strokeStyle = f; c.lineWidth = 1.2; c.strokeRect(246, 6, 19, 10); rect(248, 8, spec.qi ? 15 * bat / 100 : 12, 6, qi ? '#7fe0b4' : f); rect(265.5, 9, 2, 4, f); if (qi) { c.fillStyle = f; bolt(238 - 23, 11, .75); } for (let i = 0; i < 4; i++) rect(222 + i * 5, 15 - i * 3, 3, 2 + i * 3, f);
     let x = 8; const un = chats.reduce((s, q) => s + q.n, 0); if (un) { glyph('chat', x + 6, 11, .55, f, 2.6); x += 20; } if (A.playing() >= 0) { glyph('music', x + 6, 11, .55, f, 2.6); x += 18; } if (torch) { c.fillStyle = SUN; c.beginPath(); c.arc(x + 5, 11, 4, 0, 7); c.fill(); x += 16; } if (!A.vol.v) txt('靜音', x, 11, { size: 11, color: f });
   }
 
@@ -112,13 +168,30 @@ export function createTouch(spec, hw) {
     swipe(dx) { if (Math.abs(dx) > 45) page = clamp(page + (dx < 0 ? 1 : -1), 0, 1); }, menu: () => push(drawer()),
     draw() {
       backdrop(); const drag = P && P.moved && P.axis === 'x' ? P.dx : 0, to = -page * TW + drag; px += (to - px) * (drag ? 1 : .25); if (Math.abs(to - px) < .5) px = to;
-      c.save(); c.translate(px, 0); const zx = zones.length; if (AU) ringHome(); else if (PA) tileHome(); else if (RN) dropHome(); else { sunClock(); [0, 1, 2, 3].forEach((_, i) => { appIcon(3 + i, 44 + i * 77.5, 276); }); [7, 8, 9, 10].forEach((a, i) => appIcon(a, 44 + i * 77.5, 358)); }
+      c.save(); c.translate(px, 0); const zx = zones.length; if (AU) ringHome(); else if (PA) tileHome(); else if (RN) dropHome(); else if (GD) vineHome(); else if (TK) fishHome(); else if (NM) signHome(); else { sunClock(); [0, 1, 2, 3].forEach((_, i) => { appIcon(3 + i, 44 + i * 77.5, 276); }); [7, 8, 9, 10].forEach((a, i) => appIcon(a, 44 + i * 77.5, 358)); }
       zones.slice(zx).forEach(z => { z.x += px; }); c.translate(TW, 0); const z2 = zones.length; side(); zones.slice(z2).forEach(z => { z.x += px + TW; }); c.restore();
       for (const i of [0, 1]) { c.fillStyle = i === page ? '#fff' : 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(153 + i * 14, 415 + E, 3, 0, 7); c.fill(); }
-      rect(0, 426 + E, TW, 54, 'rgba(10,32,38,.72)'); [[0, 53, '電話'], [null, 160, '全部'], [1, 267, '訊息']].forEach(([a, x, n]) => { const on = zone(x - 50, 426 + E, 100, 54, () => push(a == null ? drawer() : APPS[a][3]())); if (on) rect(x - 48, 429 + E, 96, 48, 'rgba(255,255,255,.14)', 10); glyph(a == null ? 'all' : APPS[a][0], x - 21, 453 + E, .95); txt(n, x, 453.5 + E, { color: '#fff', bold: 1 }); });
-      const un = chats.reduce((s, q) => s + q.n, 0); if (un) { c.fillStyle = CORAL; c.beginPath(); c.arc(258, 440 + E, 8, 0, 7); c.fill(); txt(un, 258, 440.5 + E, { size: 11, color: '#fff', align: 'center', bold: 1 }); } status();
+      rect(0, 426 + E, TW, 54, 'rgba(10,32,38,.72)'); [[0, 53, '電話'], [null, 160, '全部'], [1, 267, '訊息']].forEach(([a, x, n]) => { const on = zone(x - 50, 426 + E, 100, 54, () => push(a == null ? drawer() : APPS[a][3]()), a == null ? null : () => quick(a)); if (on) rect(x - 48, 429 + E, 96, 48, 'rgba(255,255,255,.14)', 10); glyph(a == null ? 'all' : APPS[a][0], x - 21, 453 + E, .95); txt(n, x, 453.5 + E, { color: '#fff', bold: 1 }); });
+      const un = chats.reduce((s, q) => s + q.n, 0); if (un) { c.fillStyle = CORAL; c.beginPath(); c.arc(258, 440 + E, 8, 0, 7); c.fill(); txt(un, 258, 440.5 + E, { size: 11, color: '#fff', align: 'center', bold: 1 }); } status(); if (NM && now - openAt < 320) shutter((TH - openY) * (1 - (now - openAt) / 320) ** 2);
     },
   };
+  const quick = n => { // 捷徑選單：長按桌面 App 時出現
+    const to = f => () => push(f()), i = Math.max(0, A.playing());
+    return { phone: [['撥給小安', () => call(contacts[0][1])], ['通話記錄', to(callLog)]], chat: [['傳給小安', () => openChat('小安')], ['傳給老家', () => openChat('老家')]], camera: [['拍照', to(camera)], ['看最新照片', () => photos[0] ? push(photo(0)) : say('還沒有照片')]], photo: [['看最新照片', () => photos[0] ? push(photo(0)) : say('還沒有照片')], ['打開相簿', to(gallery)]], music: [[A.playing() >= 0 ? '暫停' : '播放', () => A.playing() >= 0 ? A.stop() : A.play(i)], ['播放下一首', () => A.play((i + 1) % A.TUNES.length)]], timer: [['泡茶 1 分鐘', () => push(timer(60))], ['泡麵 3 分鐘', () => push(timer(180))]], tune: [[torch ? '關閉手電筒' : '打開手電筒', () => lightSet(!torch)], [A.vol.v ? '靜音' : '取消靜音', () => { A.vol.v = A.vol.v ? 0 : 5; }]] }[APPS[n][0]] || [['打開' + APPS[n][1], to(APPS[n][3])]];
+  };
+  function vineHome() { // 藤蔓桌面：App 長在左右交錯的葉子上
+    const d = new Date(); c.shadowColor = 'rgba(0,30,20,.45)'; c.shadowBlur = 14; txt(hm(d), 160, 80, { size: 72, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 132, { size: 16, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
+    const vx = y => 160 + Math.sin(y * .036 + now * .0004) * 9; c.lineCap = 'round'; c.strokeStyle = '#173d2e'; c.lineWidth = 5; c.beginPath(); c.moveTo(vx(TH - 54), TH - 54); for (let y = TH - 54; y >= 166; y -= 6) c.lineTo(vx(y), y); c.stroke(); flower(vx(166), 164, 17, 1, '#e98a96', 6);
+    [3, 4, 5, 6, 7, 8, 9, 10].forEach((n, i) => { const L = i % 2 === 0, y = 216 + (i >> 1) * 74 + (L ? 0 : 14), [id, name, col, open] = APPS[n], x0 = vx(y + 10), on = zone(L ? 8 : 166, y - 32, 146, 64, () => push(open()), () => quick(n)), a = Math.sin(now * .0009 + i) * .02, w = P && on ? 31 : 34; blade(x0, y + 10, 150, (L ? Math.PI + .06 : -.06) + a, w, 'rgba(0,24,16,.3)'); blade(x0, y + 6, 150, (L ? Math.PI + .06 : -.06) + a, w, col, 'rgba(255,255,255,.22)'); const cx = L ? 84 : 236; glyph(id, cx - 26, y, .95); txt(name, cx + 14, y + .5, { size: name.length > 3 ? 13 : 15, color: '#fff', align: 'center', bold: 1 }); });
+  }
+  function fishHome() { // 水族箱桌面：每條魚是一個 App
+    const d = new Date(); c.shadowColor = 'rgba(0,24,44,.5)'; c.shadowBlur = 14; txt(hm(d), 160, 84, { size: 72, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 138, { size: 16, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
+    [3, 4, 5, 6, 7, 8, 9, 10].forEach((n, i) => { const L = i % 2 === 0, dir = i % 4 === 0 || i % 4 === 3 ? 1 : -1, y = 204 + (i >> 1) * 76 + (L ? 0 : 12), [id, name, col, open] = APPS[n], cx = (L ? 82 : 238) + dir * 5 + Math.sin(now * .0011 + i * 1.3) * 3, on = zone(L ? 6 : 164, y - 34, 150, 68, () => push(open()), () => quick(n)), yy = y + Math.sin(now * .0014 + i) * 2.5; fish(cx, yy + 4, 140, dir, 'rgba(0,26,48,.25)', Math.sin(now * .005 + i)); fish(cx, yy, on ? 134 : 140, dir, col, Math.sin(now * .005 + i)); const k = dir > 0 ? -6 : 6; glyph(id, cx + k - 24, yy, .85); txt(name, cx + k + 12, yy + .5, { size: name.length > 2 ? 13 : 15, color: '#fff', align: 'center', bold: 1 }); });
+  }
+  function signHome() { // 夜市桌面：每塊招牌是一個 App
+    const d = new Date(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 12; txt(hm(d), 160, 98, { size: 68, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 148, { size: 16, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
+    [3, 4, 5, 6, 7, 8, 9, 10].forEach((n, i) => { const x = 44 + i % 4 * 77.5, y = i < 4 ? 190 : 380; sign(x, y, 66, 166, n, zone(x - 36, y - 6, 72, 178, () => push(APPS[n][3]()), () => quick(n))); });
+  }
   function dropHome() { // 水珠桌面：App 是窗上的大水珠，3-2-3 交錯排列
     const d = new Date(); c.shadowColor = 'rgba(0,16,24,.5)'; c.shadowBlur = 14; txt(hm(d), 160, 82, { size: 74, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 136, { size: 16, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
     [[3, 60, 208], [4, 160, 208], [5, 260, 208], [6, 110, 312], [7, 210, 312], [8, 60, 416], [9, 160, 416], [10, 260, 416]].forEach(([n, x, y], i) => {
@@ -153,16 +226,43 @@ export function createTouch(spec, hw) {
   }
   const drawer = () => ({ draw() { backdrop(); rect(0, 0, TW, TH, 'rgba(9,28,34,.82)'); status(); txt('全部 App', 18, 46, { size: 20, color: '#fff', bold: 1 }); APPS.forEach((_, i) => appIcon(i, 56 + i % 3 * 104, 104 + (i / 3 | 0) * 98)); } });
   const unlock = () => { locked = false; stack = [homeScreen]; A.tone(523, .12, { type: 'triangle' }); A.tone(784, .16, { type: 'triangle', at: .09 }); };
+  function touchHint() { const t = (now - fp) / 900; if (t < 1.2) { rect(100, 250, 120, 120, 'rgba(16,36,43,.78)', 16); c.lineCap = 'round'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(160, 316, 10 + i * 10, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); c.strokeStyle = SUN; c.beginPath(); c.arc(160, 316, 10 + i * 10, Math.PI * 1.08, Math.PI * (1.08 + .84 * Math.min(1, t))); c.stroke(); } txt('請按住', 160, 346, { size: 13, color: '#fff', align: 'center', bold: 1 }); } }
   let fog, last = null; function fogLock() { // 擦掉窗上的霧氣解鎖
     const F = () => fog.getContext('2d'), mist = a => { const g = F(); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(206,220,222,${a})`; g.fillRect(0, 0, TW, TH); }; if (!fog) { fog = document.createElement('canvas'); fog.width = TW; fog.height = TH; } F().clearRect(0, 0, TW, TH); mist(.8); lockY = 0;
     const wipe = (x, y) => { const g = F(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 58; g.lineCap = 'round'; g.filter = 'blur(5px)'; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(x + .1, y); g.stroke(); g.filter = 'none'; lockY += Math.hypot(x - last[0], y - last[1]); last = [x, y]; };
     return { lock: true, down(x, y) { last = [x, y]; wipe(x, y); }, move(x, y) { last && wipe(x, y); }, up() { last = null; if (lockY > 200) unlock(); else lockY = 0; }, draw() {
       if (!last) mist(.02); if (wall) backdrop(); else rain(); c.drawImage(fog, 0, 0); const d = new Date(); status(); c.shadowColor = 'rgba(0,30,40,.55)'; c.shadowBlur = 16; txt(hm(d), 160, 124, { size: 78, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 180, { size: 17, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
       const q = Math.min(1, lockY / 200); rect(110, TH - 70, 100, 4, 'rgba(16,36,43,.35)', 2); if (q) rect(110, TH - 70, 100 * q, 4, '#fff', 2); rect(50, TH - 54, 220, 30, 'rgba(16,36,43,.72)', 15); txt(spec.touchId ? '擦掉霧氣，或按住 Home 鍵' : '擦掉霧氣，解鎖手機', 160, TH - 38.5, { size: 15, color: '#fff', align: 'center', bold: 1 });
-      const t = (now - fp) / 900; if (t < 1.2) { rect(100, 250, 120, 120, 'rgba(16,36,43,.78)', 16); c.lineCap = 'round'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.strokeStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(160, 316, 10 + i * 10, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); c.strokeStyle = SUN; c.beginPath(); c.arc(160, 316, 10 + i * 10, Math.PI * 1.08, Math.PI * (1.08 + .84 * Math.min(1, t))); c.stroke(); } txt('請按住', 160, 346, { size: 13, color: '#fff', align: 'center', bold: 1 }); }
+      touchHint();
     } };
   }
-  const lockScreen = () => RN ? fogLock() : ({ // 解鎖：把太陽拖過地平線
+  const bloomLock = () => ({ // 按住花苞往外拉，花開就解鎖
+    lock: true, down(x, y) { this.o = Math.hypot(x - 160, y - (TH - 210)) < 75 ? [x, y] : null; }, move(x, y) { if (this.o) lockY = Math.min(170, Math.hypot(x - this.o[0], y - this.o[1])); }, up() { this.o = null; if (lockY > 105) unlock(); },
+    draw() {
+      if (!this.o && lockY) lockY = lockY < 1 ? 0 : lockY * .85; backdrop(); status(); const d = new Date(), q = Math.min(1, lockY / 105), y = TH - 210; c.shadowColor = 'rgba(0,30,20,.45)'; c.shadowBlur = 14; txt(hm(d), 160, 112, { size: 78, color: '#fff', align: 'center' }); txt(`${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 168, { size: 17, color: '#fff', align: 'center', bold: 1 }); c.shadowColor = 'transparent';
+      c.strokeStyle = '#173d2e'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(160, TH); c.quadraticCurveTo(150, TH - 90, 160, y); c.stroke(); blade(156, TH - 96, 66, -.5, 15, '#2b6d53', 'rgba(255,255,255,.15)'); blade(156, TH - 116, 62, Math.PI + .5, 14, '#1f5a48', 'rgba(255,255,255,.15)'); const g = c.createRadialGradient(160, y, 8, 160, y, 120); g.addColorStop(0, `rgba(255,220,190,${.25 + .5 * q})`); g.addColorStop(1, 'transparent'); rect(40, y - 120, 240, 240, g); flower(160, y, 78 + 14 * q + Math.sin(now * .002) * 2, q, '#e07a8c');
+      rect(42, TH - 54, 236, 30, 'rgba(16,40,30,.78)', 15); txt(spec.touchId ? '把花苞往外拉，或按住 Home 鍵' : '把花苞往外拉，解鎖手機', 160, TH - 38.5, { size: 14.5, color: '#fff', align: 'center', bold: 1 }); touchHint();
+    },
+  });
+  const cordLock = () => ({ // 把燈繩往下拉，點亮水族箱就解鎖
+    lock: true, down(x, y) { this.o = Math.abs(x - 160) < 52 && Math.abs(y - 330 - lockY) < 62 ? y - lockY : null; }, move(x, y) { if (this.o != null) lockY = clamp(y - this.o, 0, 120); }, up() { this.o = null; if (lockY > 80) unlock(); },
+    draw() {
+      if (this.o == null && lockY) lockY = lockY < 1 ? 0 : lockY * .8; const q = Math.min(1, lockY / 80), y = 330 + lockY, d = new Date(); if (wall) { backdrop(); rect(0, 0, TW, TH, `rgba(3,14,28,${.5 * (1 - q)})`); } else tank(.12 + .88 * q); status();
+      txt(hm(d), 160, 104, { size: 78, color: '#fff', align: 'center' }); txt(qi ? `充電中　${bat | 0}%` : `${d.getMonth() + 1} 月 ${d.getDate()} 日　週${WEEK[d.getDay()]}`, 160, 160, { size: 17, color: '#fff', align: 'center', bold: 1 });
+      if (q) { c.fillStyle = grad(236, TH, `rgba(255,226,150,${.5 * q})`, 'rgba(255,226,150,0)'); c.beginPath(); c.moveTo(118, 238); c.lineTo(202, 238); c.lineTo(330, TH); c.lineTo(-10, TH); c.fill(); }
+      c.strokeStyle = '#e9d9ad'; c.lineWidth = 2; c.beginPath(); c.moveTo(160, 236); c.lineTo(160, y - 12); c.stroke(); c.fillStyle = '#d9543f'; c.beginPath(); c.moveTo(140, 200); c.lineTo(180, 200); c.lineTo(206, 238); c.lineTo(114, 238); c.fill(); c.fillStyle = q > .5 ? '#fff3cf' : '#8f4a40'; c.beginPath(); c.ellipse(160, 238, 46, 5, 0, 0, 7); c.fill();
+      const b = this.o == null ? Math.sin(now * .003) * 3 : 0; c.fillStyle = SUN; c.beginPath(); c.arc(160, y + b, 17, 0, 7); c.fill(); c.strokeStyle = '#7a4a1c'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(153, y + b - 3); c.lineTo(160, y + b + 4); c.lineTo(167, y + b - 3); c.stroke();
+      rect(42, TH - 54, 236, 30, 'rgba(6,28,46,.78)', 15); txt(spec.touchId ? '把燈繩往下拉，或按住 Home 鍵' : '把燈繩往下拉，解鎖手機', 160, TH - 38.5, { size: 14.5, color: '#fff', align: 'center', bold: 1 }); touchHint();
+    },
+  });
+  let openAt = -1e5, openY = 0; const shutterLock = () => ({ // 把鐵捲門往上推；辨識到臉才會解鎖（只有動畫，不開相機）
+    lock: true, t: null, get ready() { return !spec.faceId || (this.t != null && now - this.t > 900); }, down(x, y) { this.o = y; }, move(x, y) { if (this.o != null) lockY = clamp(this.o - y, 0, TH); }, up() { this.o = null; if (lockY > 110) this.open(); }, open() { if (!this.ready) return; openAt = now; openY = lockY; unlock(); },
+    draw() {
+      this.t ??= now; if (this.o == null && lockY) lockY = lockY < 1 ? 0 : lockY * .8; if (lockY) backdrop(); shutter(TH - lockY); status(); const q = Math.min(1, (now - this.t) / 900), y = 234 - lockY; rect(132, y, 56, 34, 'rgba(20,26,32,.7)', 17); c.strokeStyle = q < 1 ? '#fff' : SUN; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.arc(160 + (q < 1 ? 0 : 5), y + 14, 5, Math.PI, 0); c.stroke(); rect(152, y + 14, 16, 11, q < 1 ? '#fff' : SUN, 3); if (q < 1) { c.strokeStyle = SUN; c.beginPath(); c.arc(160, y + 17, 23, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); c.stroke(); }
+      c.globalAlpha = Math.max(0, 1 - lockY / 90); rect(56, TH - 66, 208, 30, 'rgba(20,26,32,.8)', 15); txt(q < 1 ? '辨識中…' : '把鐵捲門往上推', 160, TH - 50.5, { size: 15, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1;
+    },
+  });
+  const lockScreen = () => NM ? shutterLock() : TK ? cordLock() : RN ? fogLock() : GD ? bloomLock() : ({ // 解鎖：把太陽拖過地平線
     lock: true, down(x, y) { this.hold = Math.hypot(x - 160, y - (392 - lockY)) < 60; }, move(x, y) { if (this.hold) lockY = clamp(392 - y, 0, 230); }, up() { if (lockY > 120) unlock(); this.hold = false; },
     draw() {
       if (!this.hold && lockY) lockY = lockY < 1 ? 0 : lockY * .82; const y = 392 - lockY; if (AU) return starLock(y); if (PA) return paperLock(y); if (wall) backdrop(); else rect(0, 0, TW, TH, grad(0, 340, '#17324a', lockY > 60 ? '#e58d68' : '#6a6f8c', '#ffd49a'));
@@ -280,13 +380,13 @@ export function createTouch(spec, hw) {
     const hit = k => { if (pct && /[\d.]/.test(k)) fresh = true; pct = k === '%'; if (/^\d$/.test(k)) { s = fresh || s === '0' ? k : s.length < 12 ? s + k : s; fresh = false; } else if (k === '.') { if (fresh) { s = '0.'; fresh = false; } else if (!s.includes('.')) s += '.'; } else if (k === 'C') { s = '0'; a = null; op = ''; fresh = true; } else if (k === '±') { if (+s) s = String(-s); } else if (k === '%') { if (s !== '錯誤') s = String(+(s / 100).toPrecision(10)); } else if (k === '=') run(); else { if (!fresh) run(); if (s === '錯誤') s = '0'; a = +s; op = k; fresh = true; } };
     return { key(k) { if (/^\d$/.test(k)) hit(k); else if (k === 'ok') hit('='); else if (k === 'c') hit('C'); }, draw() { rect(0, 0, TW, TH, SAND); header('計算機'); txt(a == null ? '' : a + ' ' + op, 304, 90, { align: 'right', color: '#736d5e' }); txt(s, 304, 124, { size: s.length > 9 ? 32 : 44, align: 'right', max: 290 }); [...'C±%÷789×456−123+0.='].forEach((k, i) => { const wide = k === '0', n = i > 16 ? i + 1 : i, x = 6 + n % 4 * 77.5, y = 156 + (n / 4 | 0) * (64 + E / 5); button(k, x, y, wide ? 151 : 74, 60 + E / 5, () => hit(k), { bg: k === '=' ? CORAL : '÷×−+'.includes(k) ? (op === k ? SUN : TEAL) : 'C±%'.includes(k) ? PALE : CARD, color: k === '=' || ('÷×−+'.includes(k) && op !== k) ? '#fff' : INK, size: 23, r: 10 }); }); } };
   }
-  function timer() {
-    let set = 180, left = 180, run = false, last = 0, ringing = false; const stop = () => { run = ringing = false; A.stop(); };
+  function timer(auto) {
+    let set = auto || 180, left = set, run = !!auto, last = now, ringing = false; const stop = () => { run = ringing = false; A.stop(); };
     return { leave: stop, draw() { if (run) { left -= (now - last) / 1000; if (left <= 0) { left = 0; run = false; ringing = true; A.play(st.ring); } } last = now; rect(0, 0, TW, TH, SAND); header('計時'); c.lineWidth = 12; c.strokeStyle = PALE; c.beginPath(); c.arc(160, 202 + E / 2, 98, 0, 7); c.stroke(); c.strokeStyle = CORAL; c.lineCap = 'round'; if (left > 0) { c.beginPath(); c.arc(160, 202 + E / 2, 98, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / set); c.stroke(); } txt(ringing ? '時間到' : ms(Math.ceil(left)), 160, 203 + E / 2, { size: ringing ? 34 : 46, align: 'center' }); [['－1 分', -60], ['＋10 秒', 10], ['＋1 分', 60]].forEach(([n, d], i) => button(n, 14 + i * 100, 330 + E, 92, 44, () => { if (run) return; stop(); set = left = clamp(Math.ceil(left) + d, 10, 3600); }, { bg: PALE, color: INK })); button(ringing ? '關閉鈴聲' : run ? '暫停' : '開始', 14, 392 + E, 190, 56, () => { if (ringing) { stop(); left = set; } else if (left > 0) run = !run; }, { bg: CORAL, size: 19, r: 12 }); button('重設', 212, 392 + E, 94, 56, () => { stop(); left = set; }, { size: 17, r: 12 }); } };
   }
   const settings = () => rows('設定', () => [
     { label: '鈴聲', value: A.TUNES[st.ring].name, go: () => { st.ring = (st.ring + 1) % A.TUNES.length; save('ring', st.ring); A.play(st.ring, { loop: false }); setTimeout(() => A.stop(), 2600); } }, { label: '音量', value: A.vol.v + ' / 8', go: () => { A.vol.v = (A.vol.v + 1) % 9; A.tone(880, .1); } }, { label: '亮度', value: ['低', '中', '高'][Math.round(st.bright * 2)], go: () => { st.bright = st.bright >= 1 ? 0 : st.bright + .5; } },
-    { label: '手電筒', value: torch ? '開' : '關', go: () => lightSet(!torch) }, { label: '還原桌布', sub: RN ? '使用雨窗街景' : PA ? '使用摺紙光影' : AU ? '使用流動的極光' : '使用隨時間變色的海岸', go: () => { wall = null; say('已還原'); } }, { label: '關於手機', go: () => push({ draw() { rect(0, 0, TW, TH, SAND); header('關於手機'); wrap(spec.about, 284).forEach((l, i) => txt(l, 18, 98 + i * 25)); } }) },
+    { label: '手電筒', value: torch ? '開' : '關', go: () => lightSet(!torch) }, { label: '還原桌布', sub: NM ? '使用夜市' : TK ? '使用水族箱' : GD ? '使用溫室' : RN ? '使用雨窗街景' : PA ? '使用摺紙光影' : AU ? '使用流動的極光' : '使用隨時間變色的海岸', go: () => { wall = null; say('已還原'); } }, { label: '關於手機', go: () => push({ draw() { rect(0, 0, TW, TH, SAND); header('關於手機'); wrap(spec.about, 284).forEach((l, i) => txt(l, 18, 98 + i * 25)); } }) },
   ]);
 
   // ---------- 原創小遊戲：漣漪小船 ----------
@@ -370,6 +470,97 @@ export function createTouch(spec, hw) {
     };
   }
 
+  // ---------- 原創小遊戲：引蜂（畫線帶蜜蜂採蜜，回蜂巢才算分） ----------
+  function bees() {
+    let bee, path, F, webs, load, score, end, over, last, gap, stun; const HY = TH - 62, KC = ['#e07a8c', '#e8a24f', '#9a7fd0', '#f0e3c8'], spot = () => { for (let i = 0; i < 40; i++) { const p = { x: 36 + Math.random() * 248, y: 92 + Math.random() * (TH - 270) }; if ([...F, ...webs].every(e => Math.hypot(e.x - p.x, e.y - p.y) > 62)) return p; } return null; };
+    const init = () => { bee = { x: 160, y: HY - 40, a: -Math.PI / 2 }; path = []; F = []; webs = []; load = score = 0; end = now + 75000; over = false; last = now; gap = 0; stun = -1e4; for (let i = 0; i < 2; i++) webs.push(spot()); }, finish = () => { over = true; path = []; if (score > st.best) { st.best = score; save('best', score); } };
+    return { raw: true, enter: init, down(x, y) { if (!over && y > 46) path = [[x, y]]; }, move(x, y) { const p = path[path.length - 1]; if (!over && p && P && path.length < 400 && Math.hypot(x - p[0], y - p[1]) > 6) path.push([x, clamp(y, 56, TH - 12)]); }, draw() {
+      const dt = Math.min(.05, (now - last) / 1000); last = now; if (!over) {
+        if (now - stun > 900) { let s = (175 - load * 14) * dt; while (path.length && s > 0) { const [x, y] = path[0], d = Math.hypot(x - bee.x, y - bee.y); if (d > 2) bee.a = Math.atan2(y - bee.y, x - bee.x); if (d <= s) { bee.x = x; bee.y = y; s -= d; path.shift(); } else { bee.x += (x - bee.x) / d * s; bee.y += (y - bee.y) / d * s; s = 0; } } }
+        if ((gap -= dt) < 0 && F.length < 5) { gap = .9 + Math.random() * .7; const p = spot(); if (p) F.push({ ...p, t: now, life: 9000 + Math.random() * 4000, c: KC[Math.random() * 4 | 0] }); } F = F.filter(f => now - f.t < f.life);
+        for (const f of F) if (load < 6 && Math.hypot(f.x - bee.x, f.y - bee.y) < 26) { f.t = -1e9; load++; A.tone(520 + load * 70, .1, { type: 'triangle' }); } for (const w of webs) if (now - stun > 1800 && Math.hypot(w.x - bee.x, w.y - bee.y) < 24) { const a = Math.atan2(bee.y - w.y, bee.x - w.x); bee.x = clamp(w.x + Math.cos(a) * 36, 16, 304); bee.y = Math.max(62, w.y + Math.sin(a) * 36); stun = now; load = 0; path = []; A.tone(150, .22, { type: 'triangle' }); }
+        if (load && Math.hypot(160 - bee.x, HY - bee.y) < 36) { score += load * (load + 1) / 2 * 10; load = 0; A.tone(660, .1, { type: 'triangle' }); A.tone(990, .18, { type: 'triangle', at: .09 }); } if (now > end) finish();
+      }
+      rect(0, 0, TW, TH, grad(0, TH, '#2d6a55', '#4d8a62', '#8aa562')); for (let i = 0; i < 34; i++) blade(i * 83 % 330 - 5, 60 + i * 97 % (TH - 60), 20, -1.2 + i % 5 * .2, 4, 'rgba(15,60,42,.3)');
+      if (path.length) { c.setLineDash([2, 8]); c.lineWidth = 3; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.moveTo(bee.x, bee.y); path.forEach(p => c.lineTo(p[0], p[1])); c.stroke(); c.setLineDash([]); }
+      for (const f of F) { const q = (now - f.t) / f.life; c.globalAlpha = q > .75 ? 1 - (q - .75) * 3 : 1; flower(f.x, f.y, 25, Math.min(1, (now - f.t) / 500), f.c, 6); c.globalAlpha = 1; } for (const w of webs) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(w.x, w.y); c.lineTo(w.x + Math.cos(a) * 25, w.y + Math.sin(a) * 25); c.stroke(); } for (const r of [8, 15, 22]) { c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(w.x + Math.cos(i * Math.PI / 4) * r, w.y + Math.sin(i * Math.PI / 4) * r); c.stroke(); } }
+      for (let i = 0; i < 5; i++) { const w = [40, 58, 66, 58, 40][i]; rect(160 - w / 2, HY - 30 + i * 12, w, 13, i % 2 ? '#d79a3c' : '#e8b352', 6); } c.fillStyle = '#5a3a18'; c.beginPath(); c.arc(160, HY + 4, 8, 0, 7); c.fill();
+      c.save(); c.translate(bee.x, bee.y); c.rotate(bee.a); const fl = Math.sin(now * .06) * .35; for (const s of [-1, 1]) { c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-1, s * 9, 5, 10, s * (.5 + fl), 0, 7); c.fill(); } c.fillStyle = SUN; c.beginPath(); c.ellipse(0, 0, 13, 8.5, 0, 0, 7); c.fill(); c.fillStyle = '#2b2118'; c.fillRect(-7, -7, 3.5, 14); c.fillRect(-.5, -8, 3.5, 16); c.beginPath(); c.arc(11, 0, 5, 0, 7); c.fill(); c.restore(); if (now - stun < 900) txt('被蜘蛛網黏住了', clamp(bee.x, 60, 260), bee.y - 26, { size: 13, color: '#fff', align: 'center', bold: 1 });
+      rect(0, 0, TW, 46, 'rgba(14,36,27,.75)'); txt('蜂蜜 ' + score, 14, 24, { color: '#fff', bold: 1, size: 17 }); txt(`花蜜 ${load}/6`, 160, 24, { color: '#ffd9a0', bold: 1, size: 17, align: 'center' }); txt(Math.max(0, Math.ceil((end - now) / 1000)) * !over + ' 秒', 306, 24, { color: SUN, align: 'right', bold: 1, size: 17 }); if (!over && !score) { rect(24, 54, 272, 26, 'rgba(14,36,27,.6)', 13); txt('畫線帶蜜蜂採花，再帶回蜂巢', 160, 67.5, { color: '#fff', align: 'center', size: 14 }); }
+      if (over) { rect(30, 170, 260, 170, 'rgba(14,36,27,.93)', 14); txt('太陽下山了', 160, 208, { size: 25, color: '#fff', align: 'center', bold: 1 }); txt(`蜂蜜 ${score}　最佳 ${st.best}`, 160, 244, { color: '#fff', align: 'center' }); button('再玩一次', 80, 274, 160, 46, init, { bg: CORAL, size: 17 }); }
+    } };
+  }
+
+  // ---------- 原創小遊戲：連泡泡（一筆連起相鄰的同色泡泡） ----------
+  function links() {
+    const N = 6, M = 8, S = 50, X0 = 10, Y0 = 92, KC = ['#e8604c', '#f2b63d', '#3fae7c', '#4aa3df', '#a07be0']; let g, ch, score, end, over, pops;
+    const rnd = () => ({ k: Math.random() * 5 | 0, y: 0 }), cell = (x, y) => { const i = Math.floor((x - X0) / S), j = Math.floor((y - Y0) / S); return i >= 0 && i < N && j >= 0 && j < M && Math.hypot(x - X0 - (i + .5) * S, y - Y0 - (j + .5) * S) < 22 ? [i, j] : null; };
+    const near = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) === 1, can = () => { for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { let n = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((a || b) && g[i + a] && g[i + a][j + b] && g[i + a][j + b].k === g[i][j].k) n++; if (n > 1) return true; } return false; };
+    const deal = () => { do g = Array.from({ length: N }, () => Array.from({ length: M }, rnd)); while (!can()); }, init = () => { deal(); ch = null; score = 0; pops = []; end = now + 60000; over = false; }, finish = () => { over = true; ch = null; if (score > st.best) { st.best = score; save('best', score); } };
+    const mark = (k, x, y, r) => { c.fillStyle = 'rgba(255,255,255,.88)'; c.beginPath(); if (k === 0) c.arc(x, y, r, 0, 7); else { const n = [0, 10, 3, 4, 6][k], q = k === 1 ? .5 : 1; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - Math.PI / 2, R = r * 1.25 * (i % 2 ? q : 1); c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); } } c.fill(); };
+    return { raw: true, enter: init, get grid() { return g; }, get score() { return score; }, down(x, y) { const e = !over && cell(x, y); ch = e ? [e] : null; }, move(x, y) {
+      const e = ch && cell(x, y); if (!e) return; const l = ch[ch.length - 1], p = ch[ch.length - 2]; if (p && p[0] === e[0] && p[1] === e[1]) { ch.pop(); return; } if (near(l, e) && g[e[0]][e[1]].k === g[l[0]][l[1]].k && !ch.some(q => q[0] === e[0] && q[1] === e[1])) { ch.push(e); A.tone(420 + ch.length * 50, .06, { type: 'triangle' }); }
+    }, up() {
+      const L = ch; ch = null; if (!L || L.length < 3 || over) return; score += L.length * (L.length - 1) * 5; A.tone(700, .1, { type: 'triangle' }); A.tone(1050, .16, { type: 'triangle', at: .08 });
+      L.forEach(([i, j]) => pops.push({ x: X0 + (i + .5) * S, y: Y0 + (j + .5) * S, t: now, k: g[i][j].k })); for (let i = 0; i < N; i++) { const rest = g[i].map((o, j) => ({ ...o, y: o.y + j * S })).filter((_, j) => !L.some(q => q[0] === i && q[1] === j)), m = M - rest.length; g[i] = [...Array.from({ length: m }, (_, j) => ({ ...rnd(), y: (j - m) * S })), ...rest].map((o, j) => ({ k: o.k, y: o.y - j * S })); } if (!can()) { deal(); say('沒有可以連的，重新排過'); }
+    }, draw() {
+      if (!over && now > end) finish(); tank(); rect(0, 0, TW, TH, 'rgba(4,30,50,.35)'); rect(0, 0, TW, 46, 'rgba(6,28,46,.8)'); txt('分數 ' + score, 14, 24, { color: '#fff', bold: 1, size: 17 }); txt(Math.max(0, Math.ceil((end - now) / 1000)) * !over + ' 秒', 306, 24, { color: SUN, align: 'right', bold: 1, size: 17 });
+      txt(ch && ch.length > 2 ? `放開得 ${ch.length * (ch.length - 1) * 5} 分` : '一筆連起 3 顆以上同色泡泡', 160, 68, { color: '#fff', align: 'center', size: 14.5, bold: 1 }); c.save(); c.beginPath(); c.rect(0, Y0 - 4, TW, M * S + 8); c.clip();
+      if (ch && ch.length > 1) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 8; c.lineCap = c.lineJoin = 'round'; c.beginPath(); ch.forEach(([i, j]) => c.lineTo(X0 + (i + .5) * S, Y0 + (j + .5) * S)); c.stroke(); }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const o = g[i][j]; o.y *= .8; const x = X0 + (i + .5) * S, y = Y0 + (j + .5) * S + o.y, sel = ch && ch.some(q => q[0] === i && q[1] === j), r = sel ? 23 : 20; c.fillStyle = KC[o.k]; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); if (sel) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); } mark(o.k, x, y, 7.5); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(x - 9, y - 10, 3.2, 0, 7); c.fill(); }
+      pops = pops.filter(p => now - p.t < 420); for (const p of pops) { const q = (now - p.t) / 420; for (let i = 0; i < 6; i++) { const a = i * 1.05; bubble(p.x + Math.cos(a) * 26 * q, p.y + Math.sin(a) * 26 * q - 14 * q, 5 * (1 - q) + 1, .9 * (1 - q)); } } c.restore();
+      if (over) { rect(30, 190, 260, 170, 'rgba(6,28,46,.94)', 14); txt('時間到', 160, 228, { size: 25, color: '#fff', align: 'center', bold: 1 }); txt(`分數 ${score}　最佳 ${st.best}`, 160, 264, { color: '#fff', align: 'center' }); button('再玩一次', 80, 294, 160, 46, init, { bg: CORAL, size: 17 }); }
+    } };
+  }
+
+  // ---------- 原創小遊戲：彈珠台（往下拉彈簧，放手把彈珠射進格子） ----------
+  function pins() {
+    const L = 14, W = 306, LX = 272, CY = 212, CR = 146, r = 7, FY = TH - 76, SL = [10, 30, 50, 100, 50, 20], S = (LX - L) / 6, KC = ['#5b6fa8', '#3f8f78', '#c9822e', '#d9433f', '#c9822e', '#3f8f78'], PG = []; for (let k = 0; k < 7; k++) for (let j = 0; j < (k % 2 ? 6 : 5); j++) PG.push([L + S * (j + (k % 2 ? .5 : 1)), 246 + k * 44]); for (const k of [0, 2, 4, 6]) PG.push([L + 1, 246 + k * 44], [LX - 3, 246 + k * 44]); PG.push([40, 146, 1], [82, 190], [238, 190], [160, 196]); // 第三個值 1：圓頂左側的彈性擋釘
+    let b, pull, grab, left, score, over, last, tips; const Y0 = FY - 34, init = () => { b = null; pull = 0; grab = null; left = 8; score = 0; over = false; last = now; tips = []; };
+    const done = () => { left--; b = null; if (!left) { over = true; if (score > st.best) { st.best = score; save('best', score); } } };
+    const step = dt => {
+      b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const dx = b.x - 160, dy = b.y - CY, d = Math.hypot(dx, dy); if (b.y < CY) { if (d > CR - r) { const nx = dx / d, ny = dy / d, v = b.vx * nx + b.vy * ny; b.x = 160 + nx * (CR - r); b.y = CY + ny * (CR - r); if (v > 0) { b.vx -= 1.2 * v * nx; b.vy -= 1.2 * v * ny; } } } else if (b.x < L + r) { b.x = L + r; b.vx = Math.abs(b.vx) * .5; } else if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .4; }
+      if (!b.in) { if (b.y < CY && b.x < LX - r - 2) b.in = true; else if (b.y > CY && b.x < LX + r) { b.x = LX + r; b.vx = Math.abs(b.vx) * .3; } if (b.y > Y0 && b.vy > 0) { b = null; return; } } else if (b.x > LX - r) { b.x = LX - r; b.vx = -Math.abs(b.vx) * .5; }
+      for (const [x, y, sp] of PG) { const ax = b.x - x, ay = b.y - y, m = Math.hypot(ax, ay); if (m < r + 4.5 && m) { const nx = ax / m, ny = ay / m, v = b.vx * nx + b.vy * ny; b.x = x + nx * (r + 4.5); b.y = y + ny * (r + 4.5); if (v < 0) { const e = sp ? 1.45 + Math.random() * .4 : 1.55; b.vx -= e * v * nx; b.vy -= e * v * ny; if (v < -60) A.tone(900 + Math.random() * 500, .03, { type: 'triangle', g: .07 }); } b.vx += (Math.random() - .5) * 26; } }
+      if (b.in && b.y > FY - 40) for (let i = 1; i < 6; i++) { const x = L + S * i, q = b.x - x; if (Math.abs(q) < r + 1.5) { b.x = x + (q < 0 ? -1 : 1) * (r + 1.5); b.vx = (q < 0 ? -1 : 1) * Math.abs(b.vx) * .4; } }
+      if (b.in && b.y > FY - 6) { const i = clamp((b.x - L) / S | 0, 0, 5); score += SL[i]; tips.push({ x: L + S * (i + .5), t: now, s: '+' + SL[i] }); A.tone(500 + SL[i] * 5, .16, { type: 'triangle' }); done(); }
+    };
+    return { raw: true, enter: init, get score() { return score; }, get left() { return left; }, get ball() { return b; }, down(x, y) { grab = !over && !b && x > 200 && y > TH - 330 ? y : null; }, move(x, y) { if (grab != null) pull = clamp(y - grab, 0, 70); }, up() { if (grab != null && pull > 8) { b = { x: 289, y: Y0, vx: 0, vy: -(560 + pull / 70 * 700), t: now, in: false }; A.tone(200, .08, { type: 'triangle' }); } grab = null; pull = 0; }, draw() {
+      const dt = Math.min(.05, (now - last) / 1000); last = now; if (b) { if (now - b.t > 14000) { b.t = now; b.vx += 160; b.vy -= 120; } for (let i = 0, n = Math.ceil(dt * 300); i < n && b; i++) step(dt / n); }
+      rect(0, 0, TW, TH, grad(0, TH, '#1b1136', '#41203f')); rect(0, 0, TW, 46, 'rgba(12,6,28,.8)'); txt('分數 ' + score, 14, 24, { color: '#fff', bold: 1, size: 17 }); txt('剩 ' + left + ' 顆', 306, 24, { color: SUN, align: 'right', bold: 1, size: 17 });
+      const dome = (g, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(L - g, FY + g); c.lineTo(L - g, CY); c.arc(160, CY, CR + g, Math.PI, 0); c.lineTo(W + g, FY + g); c.fill(); }; dome(9, '#8a4b28'); dome(5, '#c98a4a'); dome(0, grad(66, FY, '#16505a', '#123a4c'));
+      c.strokeStyle = 'rgba(255,220,150,.22)'; c.lineWidth = 2; for (const q of [120, 90, 60]) { c.beginPath(); c.arc(160, CY, q, Math.PI * 1.08, Math.PI * 1.92); c.stroke(); } txt('夜市彈珠台', 160, 142, { size: 24, color: '#ffe2a0', align: 'center', bold: 1 });
+      SL.forEach((n, i) => { rect(L + S * i, FY - 40, S, 40, KC[i]); txt(n, L + S * (i + .5), FY - 19, { size: 16, color: '#fff', align: 'center', bold: 1 }); if (i) rect(L + S * i - 1.5, FY - 46, 3, 46, '#f0d9a8', 1.5); }); rect(LX - 2, CY, 4, FY - CY, '#c98a4a', 2);
+      for (const [x, y, sp] of PG) { if (sp) { c.fillStyle = '#d9433f'; c.beginPath(); c.arc(x, y, 7.5, 0, 7); c.fill(); } c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(x + 1.5, y + 3, 4.5, 0, 7); c.fill(); c.fillStyle = '#ffd778'; c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill(); }
+      const py = Y0 + 9 + pull * .32; c.strokeStyle = '#cfd4da'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 10; i++) c.lineTo(283 + i % 2 * 12, py + 5 + (FY - py - 5) * i / 10); c.stroke(); rect(279, py - 2, 20, 7, '#d9433f', 2); const q = b || (over ? null : { x: 289, y: Y0 + pull * .32 }); if (q) { const g = c.createRadialGradient(q.x - 2, q.y - 3, 1, q.x, q.y, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#8fb4c9'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, r, 0, 7); c.fill(); }
+      tips = tips.filter(p => now - p.t < 900); for (const p of tips) { c.globalAlpha = 1 - (now - p.t) / 900; txt(p.s, p.x, FY - 56 - (now - p.t) * .03, { size: 20, color: SUN, align: 'center', bold: 1 }); } c.globalAlpha = 1; if (!over) txt(b ? '' : '按住右下角往下拉，放手發射', 160, FY + 32, { size: 15, color: '#fff', align: 'center', bold: 1 });
+      if (over) { rect(30, 230, 260, 170, 'rgba(20,10,34,.94)', 14); txt('彈珠打完了', 160, 268, { size: 25, color: '#fff', align: 'center', bold: 1 }); txt(`分數 ${score}　最佳 ${st.best}`, 160, 304, { color: '#fff', align: 'center' }); button('再玩一次', 80, 334, 160, 46, init, { bg: CORAL, size: 17 }); }
+    } };
+  }
+
+  // ---------- 瀏海全螢幕：安全區、狀態列、底部橫條 ----------
+  function edges() {
+    const el = c.canvas, k = el.width / TW, w = el.width, a = Math.round(SA * k) + 1, b = Math.round((SA + TH) * k) - 2, on = power === 'on'; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(el, 0, a, w, 1, 0, 0, w, a); c.drawImage(el, 0, b, w, 1, 0, b + 1, w, el.height - b - 1); c.restore(); // 把內容的最上、最下一列延伸到安全區
+    if (on && stat) { const f = shade > .5 ? INK : '#fff'; if (shade < .3) txt(hm(new Date()), 43, 4.5, { size: 15, color: f, align: 'center', bold: 1 }); for (let i = 0; i < 4; i++) rect(250.5 + i * 4.5, 8 - i * 2.4, 3, 2.6 + i * 2.4, f, 1); if (qi) { c.fillStyle = f; bolt(278.5, 4.5, .75); } else txt('5G', 278.5, 5, { size: 10, color: f, align: 'center', bold: 1 }); c.strokeStyle = f; c.lineWidth = 1.2; c.beginPath(); c.roundRect(290, -.5, 20, 10.5, 3); c.stroke(); rect(292, 1.5, 16 * bat / 100, 6.5, qi ? '#5fd39a' : f, 1.5); rect(311, 3, 1.6, 4, f, 1); }
+    if (on) { c.save(); c.globalCompositeOperation = 'difference'; rect(104, TH + SB - 10, 112, 4.5, '#e8e8e8', 2.2); c.globalCompositeOperation = 'saturation'; rect(104, TH + SB - 10, 112, 4.5, '#888', 2.2); c.restore(); }
+    c.fillStyle = '#000'; c.beginPath(); c.rect(-1, -SA - 1, TW + 2, TH + SA + SB + 2); c.roundRect(0, -SA, TW, TH + SA + SB, 39); c.fill('evenodd'); const y = -SA; c.beginPath(); c.moveTo(66, y - 1); c.quadraticCurveTo(73, y, 73, y + 7); c.lineTo(73, y + 9); c.arc(91, y + 9, 18, Math.PI, Math.PI / 2, true); c.lineTo(229, y + 27); c.arc(229, y + 9, 18, Math.PI / 2, 0, true); c.lineTo(247, y + 7); c.quadraticCurveTo(247, y, 254, y - 1); c.fill();
+  }
+
+  // ---------- 無線充電 ----------
+  function drawCharge() {
+    const t = (now - qiAt) / 1000; if (!qi || t > 2.8 || top().modal) return; const a = Math.min(1, t * 5, (2.8 - t) * 3), y = TH / 2 - 20; c.save(); c.globalAlpha = a; rect(0, 0, TW, TH, 'rgba(4,20,36,.78)'); for (let i = 0; i < 9; i++) { const q = (t * .6 + i / 9) % 1; const bx = 160 + Math.sin(i * 2.4 + q * 5) * 62, by = y + 190 - q * 330; if (TK) bubble(bx, by, 4 + i % 4 * 2, .6 * (1 - q)); else { c.fillStyle = `rgba(255,201,77,${.8 * (1 - q)})`; c.beginPath(); c.arc(bx, by, 2 + i % 3, 0, 7); c.fill(); } }
+    c.lineWidth = 9; c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.arc(160, y, 76, 0, 7); c.stroke(); c.strokeStyle = '#7fe0b4'; c.beginPath(); c.arc(160, y, 76, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bat / 100 * Math.min(1, t * 1.6)); c.stroke();
+    c.fillStyle = '#7fe0b4'; bolt(160, y - 30, 1.5); txt((bat | 0) + '%', 160, y + 16, { size: 40, color: '#fff', align: 'center' }); txt(spec.mag ? '磁吸充電中' : '無線充電中', 160, y + 112, { size: 17, color: '#fff', align: 'center', bold: 1 }); c.restore();
+  }
+  function bolt(x, y, k) { c.beginPath(); [[2, -10], [-6, 2], [-.5, 2], [-2, 10], [6, -2], [.5, -2]].forEach(([a, b]) => c.lineTo(x + a * k, y + b * k)); c.fill(); }
+
+  // ---------- 捷徑選單 ----------
+  function drawPeek() {
+    if (P && spec.press && !peek && !P.moved && !P.held && shadeTo === 0 && now - P.t > 420) { const z = [...zones].reverse().find(z => P.x >= z.x && P.x < z.x + z.w && P.y >= z.y && P.y < z.y + z.h); if (z && z.hold) { P.held = true; peek = { L: z.hold(), z, t: now }; A.click(); } }
+    if (!peek) return; zones = []; const q = Math.min(1, (now - peek.t) / 140), { L, z } = peek, h = L.length * 48, x = clamp(z.x + z.w / 2 - 100, 12, TW - 212), y = z.y + z.h + 8 + h > TH - 60 ? z.y - h - 8 : z.y + z.h + 8; rect(0, 0, TW, TH, `rgba(8,24,18,${.5 * q})`); zone(0, 0, TW, TH, () => { peek = null; });
+    c.save(); c.globalAlpha = q; c.translate(0, (1 - q) * (y > z.y ? -12 : 12)); rect(x, y, 200, h, SAND, 14); L.forEach(([n, fn], i) => { if (zone(x, y + i * 48, 200, 48, () => { peek = null; fn(); })) rect(x + 4, y + i * 48 + 4, 192, 40, PALE, 10); txt(n, x + 18, y + i * 48 + 24.5, { size: 16, bold: 1 }); if (i) rect(x + 14, y + i * 48, 172, 1, PALE); }); c.restore();
+  }
+
   // ---------- 下拉通知 ----------
   function drawShade() {
     shade += (shadeTo - shade) * .3; if (Math.abs(shade - shadeTo) < .004) shade = shadeTo; if (P && P.shade != null) shade = P.shade; if (shade <= 0) return; zones = []; const y0 = (shade - 1) * 372; rect(0, 0, TW, TH, `rgba(0,0,0,${.45 * shade})`); zone(0, 372, TW, TH - 372, () => { shadeTo = 0; });
@@ -381,12 +572,13 @@ export function createTouch(spec, hw) {
 
   // ---------- 觸控分派 ----------
   function touch(type, x, y) {
+    y -= SA; if (type === 'down' && power === 'sleep' && spec.faceId) { wake(); P = null; return; } // 輕點喚醒
     if (power !== 'on') return; lastTouch = now; const s = top();
-    if (type === 'down') { P = { x, y, x0: x, y0: y, dx: 0, dy: 0, moved: false, axis: '', sy: s.sy || 0, pull: !s.lock && !s.modal && y < 26 && shadeTo === 0 }; if (!P.pull && shadeTo === 0) s.down && s.down(x, y); return; }
+    if (type === 'down') { P = { sys: SB && y > TH - 10 && !s.lock && !s.modal && !peek, t: now, x, y, x0: x, y0: y, dx: 0, dy: 0, moved: false, axis: '', sy: s.sy || 0, pull: !peek && !s.lock && !s.modal && y < 26 && shadeTo === 0 }; if (!P.pull && !P.sys && shadeTo === 0) s.down && s.down(x, y); return; }
     if (!P) return;
-    if (type === 'move') { P.x = x; P.y = y; P.dx = x - P.x0; P.dy = y - P.y0; if (!P.moved && Math.hypot(P.dx, P.dy) > 9) { P.moved = true; P.axis = Math.abs(P.dx) > Math.abs(P.dy) ? 'x' : 'y'; } if (P.pull) { P.shade = clamp(y / 372, 0, 1); return; } if (shadeTo) { if (P.moved && P.dy < 0) P.shade = clamp(1 + P.dy / 372, 0, 1); return; } if (s.move) s.move(x, y); if (s.scroll && P.moved) s.sy = clamp(P.sy - P.dy, 0, s.max || 0); return; }
-    const q = P; P = null; if (q.pull) { if (q.moved) { shade = q.shade || 0; shadeTo = shade > .22 ? 1 : 0; } return; } if (shadeTo && q.moved) { if (q.shade != null) { shade = q.shade; shadeTo = shade > .75 ? 1 : 0; } return; }
-    if (!shadeTo) { s.up && s.up(x, y); if (q.moved && s.swipe && q.axis === 'x') s.swipe(q.dx); }
+    if (type === 'move') { P.x = x; P.y = y; P.dx = x - P.x0; P.dy = y - P.y0; if (!P.moved && Math.hypot(P.dx, P.dy) > 9) { P.moved = true; P.axis = Math.abs(P.dx) > Math.abs(P.dy) ? 'x' : 'y'; } if (P.sys || P.held || peek) return; if (P.pull) { P.shade = clamp(y / 372, 0, 1); return; } if (shadeTo) { if (P.moved && P.dy < 0) P.shade = clamp(1 + P.dy / 372, 0, 1); return; } if (s.move) s.move(x, y); if (s.scroll && P.moved) s.sy = clamp(P.sy - P.dy, 0, s.max || 0); return; }
+    const q = P; P = null; if (q.sys && q.moved) { if (q.dy < -45) { if (shadeTo) shadeTo = 0; else { home(); page = 0; } } return; } if (q.held || (peek && q.moved)) return; if (q.pull) { if (q.moved) { shade = q.shade || 0; shadeTo = shade > .22 ? 1 : 0; } return; } if (shadeTo && q.moved) { if (q.shade != null) { shade = q.shade; shadeTo = shade > .75 ? 1 : 0; } return; }
+    if (!shadeTo && !q.sys) { s.up && s.up(x, y); if (q.moved && s.swipe && q.axis === 'x') s.swipe(q.dx); }
     if (!q.moved || (s.raw && !shadeTo)) { const z = [...zones].reverse().find(z => q.x0 >= z.x && q.x0 < z.x + z.w && q.y0 >= z.y && q.y0 < z.y + z.h && x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h); if (z) { if (!s.raw || shadeTo) A.click(); z.fn(x, y); } }
   }
   function boot() { for (const s of stack) s.leave && s.leave(); stopCam(); A.stop(); lightSet(false); stack = [lockScreen()]; locked = true; lockY = 0; shade = shadeTo = 0; power = 'boot'; bootAt = lastTouch = now; }
@@ -394,24 +586,29 @@ export function createTouch(spec, hw) {
   boot();
 
   return {
-    get power() { return power; }, get screen() { return top(); }, photos, touch, get zones() { return zones; }, get locked() { return locked; }, get shade() { return shadeTo; },
+    get power() { return power; }, get screen() { return top(); }, photos, touch, get zones() { return zones; }, get locked() { return locked; }, get shade() { return shadeTo; }, get peek() { return peek; },
+    get charging() { return qi; }, get battery() { return bat; },
+    charge(v) { qi = v; if (!v) { if (power === 'on') say(spec.mag ? '已取下充電器' : '已離開充電板'); return; } qiAt = now; lastTouch = now; A.tone(587, .12, { type: 'triangle' }); A.tone(880, .22, { type: 'triangle', at: .1 }); if (power === 'sleep') wake(); },
     lit: () => power === 'on' && now - lastTouch < 45000,
     incoming() { if (power === 'off' || power === 'boot' || stack.some(s => s.modal)) return; if (power === 'sleep') wake(); shadeTo = shade = 0; P = null; lastTouch = now; const e = contacts[Math.random() * 4 | 0]; call(e[1], true); },
     key(k) {
       if (k === 'power') { A.click(); if (power === 'on') { if (top().modal) top().hush(); else sleep(); } else if (power === 'sleep') wake(); else if (power === 'off') boot(); return; }
+      if (k === 'home' && spec.haptic && navigator.vibrate) navigator.vibrate(12); // 固態主畫面鍵：不會下沉，改用震動回饋
       if (k === 'home' && power === 'sleep' && spec.softBack) wake(); // 只有 Home 鍵的機型可用它喚醒
       if (k === 'home' && power === 'on' && spec.touchId && top().lock) fp = now;
       if (k === 'mute') { A.click(); A.vol.v = A.vol.v ? 0 : 5; if (power === 'on') say(A.vol.v ? '鈴聲開啟' : '靜音'); return; }
       if (power !== 'on') return; lastTouch = now; const s = top();
       if (k[0] === 'v') { if (s.vol) return s.vol(k === 'v+' ? 1 : -1); if (s.ringing) return s.hush(); A.vol.v = clamp(A.vol.v + (k === 'v+' ? 1 : -1), 0, 8); say('音量 ' + A.vol.v); return A.tone(700, .06); }
-      if (['home', 'back', 'menu', 'search'].includes(k)) { A.tone(180, .03, { g: .2 }); if (s.lock || s.modal) return; if (shadeTo) { shadeTo = 0; if (k !== 'home') return; } if (k === 'home') { home(); page = 0; } else if (k === 'back') pop(); else if (k === 'menu') s.menu ? s.menu() : push(settings()); else push(people()); return; }
+      if (['home', 'back', 'menu', 'search'].includes(k)) { A.tone(180, .03, { g: .2 }); if (k === 'home' && s.lock && s.open) s.open(); if (s.lock || s.modal) return; if (peek) { peek = null; return; } if (shadeTo) { shadeTo = 0; if (k !== 'home') return; } if (k === 'home') { home(); page = 0; } else if (k === 'back') pop(); else if (k === 'menu') s.menu ? s.menu() : push(settings()); else push(people()); return; }
       if (k === 'cam' && !s.lock && !s.modal && !s.vol) return push(camera()); s.key && s.key(k);
     },
     longKey(k) { if (k === 'power' && (power === 'on' || power === 'sleep')) { for (const s of stack) s.leave && s.leave(); stack = [lockScreen()]; lightSet(false); A.stop(); power = 'off'; } else if (k === 'home' && power === 'on' && spec.touchId && top().lock) unlock(); else if (k === 'home' && power === 'on' && !top().lock && !top().modal) push(drawer()); },
-    frame(ctx, t) {
-      c = ctx; now = t; if (power === 'off' || power === 'sleep') { rect(0, 0, TW, TH, '#000'); return; }
-      if (power === 'boot') { const p = (now - bootAt) / 2600; rect(0, 0, TW, TH, '#0a1a1f'); const y = 300 - 90 * Math.min(1, p * 1.3), g = c.createRadialGradient(160, y, 6, 160, y, 130); g.addColorStop(0, AU ? 'rgba(120,235,190,.9)' : 'rgba(255,205,110,.9)'); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.min(1, p * 3); rect(0, 0, TW, TH, g); c.fillStyle = SUN; c.beginPath(); c.arc(160, y, 26, 0, 7); c.fill(); rect(0, 262, TW, TH - 262, '#0a1a1f'); rect(60, 262, 200, 2, 'rgba(255,255,255,.5)'); txt(RN ? '雨窗' : PA ? '摺紙日和' : AU ? '極光口袋' : '拾光桌面', 160, 304, { size: 22, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1; if (p >= 1) { power = 'on'; lastTouch = now; } return; }
-      zones = []; const s = top(), q = s === homeScreen || s.lock || !s.t0 ? 1 : Math.min(1, (now - s.t0) / 170), e = 1 - (1 - q) ** 3; if (e < 1) { rect(0, 0, TW, TH, '#0a1a1f'); c.save(); c.globalAlpha = e; c.translate(0, (1 - e) * 46); s.draw(); c.restore(); c.globalAlpha = 1; } else s.draw(); if (!s.lock && !s.modal) drawShade();
+    frame(ctx, t) { if (!SA) return this.paint(ctx, t); stat = false; ctx.save(); ctx.translate(0, SA); this.paint(ctx, t); edges(); ctx.restore(); },
+    paint(ctx, t) {
+      c = ctx; if (qi) bat = Math.min(100, bat + clamp(t - now, 0, 1000) / 4000); now = t; if (power === 'off' || power === 'sleep') { rect(0, 0, TW, TH, '#000'); return; }
+      if (power === 'boot') { const p = (now - bootAt) / 2600; rect(0, 0, TW, TH, '#0a1a1f'); const y = 300 - 90 * Math.min(1, p * 1.3), g = c.createRadialGradient(160, y, 6, 160, y, 130); g.addColorStop(0, AU ? 'rgba(120,235,190,.9)' : 'rgba(255,205,110,.9)'); g.addColorStop(1, 'transparent'); c.globalAlpha = Math.min(1, p * 3); rect(0, 0, TW, TH, g); c.fillStyle = SUN; c.beginPath(); c.arc(160, y, 26, 0, 7); c.fill(); rect(0, 262, TW, TH - 262, '#0a1a1f'); rect(60, 262, 200, 2, 'rgba(255,255,255,.5)'); txt(NM ? '夜市' : TK ? '水族箱' : GD ? '溫室' : RN ? '雨窗' : PA ? '摺紙日和' : AU ? '極光口袋' : '拾光桌面', 160, 304, { size: 22, color: '#fff', align: 'center', bold: 1 }); c.globalAlpha = 1; if (p >= 1) { power = 'on'; lastTouch = now; } return; }
+      zones = []; const s = top(), q = s === homeScreen || s.lock || !s.t0 ? 1 : Math.min(1, (now - s.t0) / 170), e = 1 - (1 - q) ** 3; if (e < 1) { rect(0, 0, TW, TH, '#0a1a1f'); c.save(); c.globalAlpha = e; c.translate(0, (1 - e) * 46); s.draw(); c.restore(); c.globalAlpha = 1; } else if (P && P.sys && P.moved && P.dy < 0 && s !== homeScreen && !shadeTo) { const g = Math.min(1, -P.dy / 320), k = 1 - .5 * g; backdrop(); c.save(); c.translate(160 + P.dx * .5 * g - 160 * k, TH / 2 - TH / 2 * k - 40 * g); c.scale(k, k); c.beginPath(); c.roundRect(0, 0, TW, TH, 34); c.clip(); s.draw(); c.restore(); } else s.draw(); if (!s.lock && !s.modal) drawShade(); if (s.lock || s.modal) peek = null; else drawPeek();
+      drawCharge();
       if (toast) { if (now > toast.until) toast = null; else { c.font = `600 15px ${FONT}`; const w = c.measureText(toast.s).width + 36; rect(160 - w / 2, 366 + E, w, 38, 'rgba(8,26,32,.9)', 19); txt(toast.s, 160, 385.5 + E, { color: '#fff', align: 'center', bold: 1 }); } }
       const idle = now - lastTouch, dim = idle > 45000 && !s.modal && A.playing() < 0 ? .6 : (1 - st.bright) * .45; if (dim) rect(0, 0, TW, TH, `rgba(0,0,0,${dim})`);
     },

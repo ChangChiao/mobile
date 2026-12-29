@@ -1,7 +1,7 @@
 // Sony Ericsson XPERIA mini 機身（觸控）。單位：mm，52 x 88 x 16，y 由上緣量起，比例取自實機照片。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { phone, phys, tex, mesh, rr, ext, decal, LOGO, key, addScreen, makeGlow, start } from './stage.js';
+import { phone, phys, tex, mesh, rr, ext, loft, decal, LOGO, key, addScreen, makeGlow, start } from './stage.js';
 import { createTouch, TW, TH } from './touch.js';
 
 const BW = 52, BH = 88, Y = mm => BH / 2 - mm, ZF = 8;
@@ -21,15 +21,9 @@ function barrel(w, h, r = 4) {
   const s = new THREE.Shape(), x = w / 2, sag = v => SAG * (v / 26) ** 2, e = h / 2 - sag(x), i = x - r, q = h / 2 - sag(i), c = h / 2 + sag(i);
   s.moveTo(-x, -e + r); s.lineTo(-x, e - r); s.quadraticCurveTo(-x, e, -i, q); s.quadraticCurveTo(0, c, i, q); s.quadraticCurveTo(x, e, x, e - r); s.lineTo(x, -e + r); s.quadraticCurveTo(x, -e, i, -q); s.quadraticCurveTo(0, -c, -i, -q); s.quadraticCurveTo(-x, -e, -x, -e + r); return s;
 }
-// 沿 z 疊合多個輪廓成平滑外殼，並封住最後一圈。stations: [z, 寬, 高, 圓角]
-function loft(st, m) {
-  const P = [], I = []; let n; for (const [z, w, h, r] of st) { const a = barrel(w, h, r).getPoints(24); a.pop(); n = a.length; for (const p of a) P.push(p.x, p.y, z); }
-  const back = st[1][0] < st[0][0]; for (let k = 0; k < st.length - 1; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n, c = a + n, d = b + n; back ? I.push(a, b, c, b, d, c) : I.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); mesh(g, m);
-  const [z, w, h, r] = st[st.length - 1], cap = mesh(new THREE.ShapeGeometry(barrel(w, h, r), 24), m, 0, 0, z); if (back) { cap.rotation.y = Math.PI; }
-}
-loft([[-1, 51.9, 87.8, 4.4], [1.5, 51.3, 87.4, 4.4], [4.5, 50.4, 86.8, 4.3], [6.6, 49.9, 86.3, 4.2], [7.3, 49.4, 85.8, 4.1], [7.7, 48.6, 85, 4]], mFrame);
-loft([[-1, 51.9, 87.8, 4.4], [-1.3, 52, 88, 4.4], [-3, 51.9, 88, 4.4], [-4.2, 51, 87.8, 4.3], [-5.3, 48.8, 87.5, 4.2], [-6.2, 45.2, 87.2, 4], [-6.9, 40, 86.9, 3.6], [-7.4, 33.4, 86.6, 3], [-7.75, 25.6, 86.3, 2.2], [-7.94, 17, 86.1, 1.4], [-8, 8.4, 86, .6]], mBack);
+const shell = (st, m) => loft(st.map(([z, w, h, r]) => [z, barrel(w, h, r)]), m); // [z, 寬, 高, 圓角]
+shell([[-1, 51.9, 87.8, 4.4], [1.5, 51.3, 87.4, 4.4], [4.5, 50.4, 86.8, 4.3], [6.6, 49.9, 86.3, 4.2], [7.3, 49.4, 85.8, 4.1], [7.7, 48.6, 85, 4]], mFrame);
+shell([[-1, 51.9, 87.8, 4.4], [-1.3, 52, 88, 4.4], [-3, 51.9, 88, 4.4], [-4.2, 51, 87.8, 4.3], [-5.3, 48.8, 87.5, 4.2], [-6.2, 45.2, 87.2, 4], [-6.9, 40, 86.9, 3.6], [-7.4, 33.4, 86.6, 3], [-7.75, 25.6, 86.3, 2.2], [-7.94, 17, 86.1, 1.4], [-8, 8.4, 86, .6]], mBack);
 
 // ---------- 正面 ----------
 mesh(ext(barrel(48.3, 84.7, 4), .1, .25, 5), mFace, 0, 0, ZF - .35);
