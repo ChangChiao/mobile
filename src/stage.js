@@ -78,7 +78,7 @@ const shadow = (() => { const t = tex(128, 192, 2, g => { g.filter = 'blur(14px)
 // 螺絲、刻字、薄片這類小零件的影子看不出來，不投影可省下大量陰影繪製
 function trimCasters(root) { root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, b) => a - b); if (d[2] < 3.2 || d[0] < .35 && d[2] < 14) o.castShadow = false; }); }
 
-/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、views(各視角的 [左右, 上下] 角度)、from(進場角度)、near、far、sun(陰影涵蓋半徑)、multi(可同時按多鍵，os 需有 up)、sticks(可拖曳的搖桿)、hover(滑鼠移到螢幕上就回報位置，os 需有 hover)、focus(id，切換要看的物件)、tilt(拖曳時上下轉動的極限，預設 1)、step(dt, t，每格更新)、dockView 省略時轉到正面 */
+/** cfg: spec, colors, paint(C), light(lit, C), lcd, led, glow, cover, slider(滑蓋機), createOS 與 touch(觸控機), grow(推開後增加的半高), moveCover(0..1), half(機身半高), wide(機身半寬，超過 26 mm 才需要), split, keymap, travel, moveDock(0..1，無線充電板), dockView(先轉到哪一面看充電器吸上), dockGrow(充電板比機身寬多少)；userData.fixed 的按鍵不會下沉、sink 往下沉、turn 左右轉；coverView／ringView(按鈕要轉到的視角，null 為不轉)、fov(鏡頭視角，越小透視越平)、shade([x, y] 背景柔影比例，橫式機身用)、splitX({ 零件: [左, 右] } 依點擊的左右半邊分成兩個鍵)、widen(cover 打開後增加的半寬)、deep(背景柔影的距離，厚機身用)、views(各視角的 [左右, 上下] 角度)、from(進場角度)、near、far、sun(陰影涵蓋半徑)、multi(可同時按多鍵，os 需有 up)、sticks(可拖曳的搖桿，按下時會呼叫 os.hold)、hover(滑鼠移到螢幕上就回報位置，os 需有 hover)、focus(id，切換要看的物件)、tilt(拖曳時上下轉動的極限，預設 1)、step(dt, t，每格更新)、dockView 省略時轉到正面 */
 export function start(cfg) {
   if (cfg.fov) { cam.fov = cfg.fov; cam.far = cfg.far || 5000; } if (cfg.near) cam.near = cfg.near;
   // ---------- 狀態與系統 ----------
@@ -133,7 +133,7 @@ export function start(cfg) {
   }
   // 遊戲主機：每根手指、每個按鍵各自按下與放開，搖桿用拖的
   const grips = new Map(), down = (id, m = objFor(id)) => { if (id === 'cover') return cfg.cover && toggleCover(); if (m && m !== cfg.cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); }, lift = id => { const m = objFor(id); if (m) m.userData.p = 0; os.up(id); };
-  const grab = (e, h) => { grips.set(e.pointerId, { id: h.id, x: e.clientX, y: e.clientY, far: 0 }); if (!cfg.sticks.includes(h.id)) down(h.id, h.m); };
+  const grab = (e, h) => { grips.set(e.pointerId, { id: h.id, x: e.clientX, y: e.clientY, far: 0 }); if (!cfg.sticks.includes(h.id)) down(h.id, h.m); else if (os.hold) os.hold(h.id); };
   const pull = (e, g) => { if (!cfg.sticks.includes(g.id)) return; const k = 45, x = (e.clientX - g.x) / k, y = (e.clientY - g.y) / k, l = Math.max(1, Math.hypot(x, y)); g.far = Math.max(g.far, Math.hypot(x, y)); os.stick(g.id, x / l, y / l); };
   const drop = e => { const g = grips.get(e.pointerId); grips.delete(e.pointerId); if (!cfg.sticks.includes(g.id)) return lift(g.id); os.stick(g.id, 0, 0); if (g.far < .1) { os.key(g.id); setTimeout(() => os.up(g.id), 90); } };
   const pts = new Map(); let drag = false, pinch = 0;
