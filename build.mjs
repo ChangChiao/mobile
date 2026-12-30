@@ -38,7 +38,7 @@ const icon = id => { const png = `src/icons/${id}.png`, link = (type, size, data
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
   const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, plugins: [baked], minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}><span class="yr">${v.year}</span> ${v.name}</a>`).join('');
+  const links = Object.entries(MODELS).sort((a, b) => a[1].year - b[1].year).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}><span class="yr">${v.year}</span> ${v.name}</a>`).join('');
   const page = html.replaceAll('{{NAME}}', m.name).replace('{{ICON}}', icon(id)).replace('{{YEAR}}', m.year).replace('{{FOCUS}}', m.focus ? '<div><h2>看哪裡</h2><div class="row" id="focus">' + Object.entries(m.focus).map(([k, v], i) => `<button data-f="${k}" aria-pressed="${!i}">${v}</button>`).join('') + '</div></div>' : '').replace('{{TOP}}', m.top ? '<button data-v="top">頂面</button>' : '').replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
   writeFileSync(`${id}.html`, page);
   console.log(`${id}.html`, (page.length / 1024).toFixed(0) + ' KB');
