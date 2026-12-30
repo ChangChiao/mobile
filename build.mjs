@@ -1,6 +1,7 @@
 // 把 src/ 打包成單一、可離線雙擊開啟的 HTML，每個機型一份
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { svg } from './src/icons.mjs';
 import { bake } from './src/sdf.js';
 
 // 'baked:<機型>'：打包時先算好機身網格，開啟頁面就不必現場計算
@@ -32,11 +33,12 @@ const MODELS = {
   acer4520: { name: 'Aspire 4520', kind: '筆電', ring: '開關機', cover: '上蓋', dock: '光碟托盤', top: true, focus: { all: '全部', lcd: '螢幕', kb: '鍵盤', port: '接口', lid: '上蓋', base: '底部' }, keys: row('直接打字', '鍵盤同步按下') + row('滑鼠移到螢幕', '游標，左右鍵都能用') + row('在螢幕上捲動', '捲動視窗') + row('拖觸控板', '移動游標') + row('點 Fn 再點鍵', '亮度、音量、睡眠') + row('點視窗鍵', '開始功能表') + row('綠色三角形', '快速設定') + row('電源鍵', '睡眠，按住強制關機') + row('右側退片鈕', '光碟托盤') + row('底部電池卡榫', '取下電池') + row('拖曳空白', '轉動') + row('滾輪', '縮放') },
 };
 const html = readFileSync('src/index.html', 'utf8');
+const icon = id => { const png = `src/icons/${id}.png`, link = (type, size, data) => `<link rel="icon" type="${type}" sizes="${size}" href="data:${type};base64,${Buffer.from(data).toString('base64')}">`; return (existsSync(png) ? link('image/png', '64x64', readFileSync(png)) : '') + link('image/svg+xml', 'any', svg(id)); };
 await Promise.all(Object.entries(MODELS).map(async ([id, m]) => {
   const r = await build({ entryPoints: [`src/${id}.js`], bundle: true, plugins: [baked], minify: true, write: false, format: 'iife', target: 'es2020' });
   const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const links = Object.entries(MODELS).map(([k, v]) => `<a class="model" href="${k}.html"${k === id ? ' aria-current="page"' : ''}>${v.name}</a>`).join('');
-  const page = html.replaceAll('{{NAME}}', m.name).replace('{{FOCUS}}', m.focus ? '<div><h2>看哪裡</h2><div class="row" id="focus">' + Object.entries(m.focus).map(([k, v], i) => `<button data-f="${k}" aria-pressed="${!i}">${v}</button>`).join('') + '</div></div>' : '').replace('{{TOP}}', m.top ? '<button data-v="top">頂面</button>' : '').replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
+  const page = html.replaceAll('{{NAME}}', m.name).replace('{{ICON}}', icon(id)).replace('{{FOCUS}}', m.focus ? '<div><h2>看哪裡</h2><div class="row" id="focus">' + Object.entries(m.focus).map(([k, v], i) => `<button data-f="${k}" aria-pressed="${!i}">${v}</button>`).join('') + '</div></div>' : '').replace('{{TOP}}', m.top ? '<button data-v="top">頂面</button>' : '').replace('{{KIND}}', m.kind || '手機').replace('{{RING}}', m.ring || '模擬來電').replace('{{COVER}}', m.cover ? `<button id="cover">開關${m.cover}</button>` : '').replace('{{DOCK}}', m.dock ? '<button id="dock" aria-pressed="false">' + (m.dock === true ? '無線充電' : m.dock) + '</button>' : '').replace('{{KEYS}}', m.keys).replace('{{MODELS}}', links).replace('/*BUNDLE*/', () => js);
   writeFileSync(`${id}.html`, page);
   console.log(`${id}.html`, (page.length / 1024).toFixed(0) + ' KB');
 }));
