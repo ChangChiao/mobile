@@ -21,6 +21,7 @@ const MODELS = {
   iphone4s: { name: 'iPhone 4S', year: 2011, keys: touchKeys(row('S', '靜音開關'), '') },
   iphone5s: { name: 'iPhone 5s', year: 2013, keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖') },
   iphone6s: { name: 'iPhone 6s', year: 2015, keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
+  ipadmini4: { name: 'iPad mini 4', year: 2015, kind: '平板電腦', cover: '保護蓋', dock: '橫放', top: true, ring: '模擬視訊', keys: row('點、滑螢幕', '操作平板') + row('拖曳機身', '轉動平板') + row('滾輪', '縮放') + row('H', 'Home 鍵，連按看最近') + row('Esc', '返回') + row('S', '分割畫面') + row('方向鍵', '翻頁、換張') + row('Enter', '播放、暫停') + row('空白鍵', '相機、快門') + row('+ / −', '音量鍵') + row('P', '電源鍵，按住關機') + row('L', '保護蓋') },
   iphone8: { name: 'iPhone 8', year: 2017, dock: true, keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '主畫面鍵，按住解鎖').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('拖曳機身', '轉動手機')) },
   iphone12pro: { name: 'iPhone 12 Pro', year: 2020, dock: '磁吸充電', keys: touchKeys(row('S', '靜音開關'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
   iphone15pro: { name: 'iPhone 15 Pro', year: 2023, dock: '磁吸充電', keys: touchKeys(row('A', '動作按鈕，按住'), '').replace('主畫面鍵', '回主畫面').replace(row('拖曳機身', '轉動手機'), row('長按 App', '捷徑選單') + row('底部上滑', '回主畫面') + row('拖曳機身', '轉動手機')) },
