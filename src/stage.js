@@ -134,7 +134,7 @@ export function start(cfg) {
   // 遊戲主機：每根手指、每個按鍵各自按下與放開，搖桿用拖的
   const grips = new Map(), down = (id, m = objFor(id)) => { if (id === 'cover') return cfg.cover && toggleCover(); if (m && m !== cfg.cover) { m.userData.p = 1; m.userData.id = id; } os.key(id); }, lift = id => { const m = objFor(id); if (m) m.userData.p = 0; os.up(id); };
   const grab = (e, h) => { grips.set(e.pointerId, { id: h.id, x: e.clientX, y: e.clientY, far: 0 }); if (!cfg.sticks.includes(h.id)) down(h.id, h.m); else if (os.hold) os.hold(h.id); };
-  const pull = (e, g) => { if (!cfg.sticks.includes(g.id)) return; const k = 45, x = (e.clientX - g.x) / k, y = (e.clientY - g.y) / k, l = Math.max(1, Math.hypot(x, y)); g.far = Math.max(g.far, Math.hypot(x, y)); os.stick(g.id, x / l, y / l); };
+  const DIR4 = /^(up|down|left|right)$/, pull = (e, g) => { if (cfg.slide && DIR4.test(g.id)) { const h = pick(e); if (h && DIR4.test(h.id) && h.id !== g.id) { lift(g.id); g.id = h.id; down(h.id, h.m); } return; } if (!cfg.sticks.includes(g.id)) return; const k = 45, x = (e.clientX - g.x) / k, y = (e.clientY - g.y) / k, l = Math.max(1, Math.hypot(x, y)); g.far = Math.max(g.far, Math.hypot(x, y)); os.stick(g.id, x / l, y / l); };
   const drop = e => { const g = grips.get(e.pointerId); grips.delete(e.pointerId); if (!cfg.sticks.includes(g.id)) return lift(g.id); os.stick(g.id, 0, 0); if (g.far < .1) { os.key(g.id); setTimeout(() => os.up(g.id), 90); } };
   const pts = new Map(); let drag = false, pinch = 0;
   canvas.addEventListener('pointerdown', e => {
