@@ -7,7 +7,7 @@ function prism(g, W, H) { // 桌布「稜鏡」：重疊的彩色山脊光帶
   g.fillStyle = lin(g, 0, H, '#0b1030', '#2a1650', '#6a2358'); g.fillRect(0, 0, W, H); const L = [['#1f6fe0', '#5ad0f0', 610, 250], ['#5a3ad8', '#b07af8', 520, 330], ['#c8388a', '#ff9a7a', 700, 420], ['#f07a3a', '#ffd88a', 430, 505], ['#1a2a6a', '#3a5ac8', 640, 570]];
   L.forEach(([a, b, px, y], i) => { const q = g.createLinearGradient(px - 420, y - 160, px + 420, y + 200); q.addColorStop(0, a); q.addColorStop(.48, b); q.addColorStop(.52, a); q.addColorStop(1, '#0b1030'); g.save(); g.shadowColor = 'rgba(0,0,10,.55)'; g.shadowBlur = 46; g.shadowOffsetY = -10; g.fillStyle = q; g.beginPath(); g.moveTo(-60, H + 60); g.lineTo(-60, y + 130 - i * 14); g.bezierCurveTo(px - 380, y + 120, px - 190, y - 40, px - 26, y - 128); g.quadraticCurveTo(px, y - 142, px + 26, y - 126); g.bezierCurveTo(px + 210, y - 10, px + 330, y + 70, W + 60, y + 40 + i * 12); g.lineTo(W + 60, H + 60); g.fill(); g.restore(); });
 }
-const wifi = (g, x, y, c, k = 1) => { g.strokeStyle = c; g.lineWidth = 1.7 * k; for (const q of [3.4, 7, 10.6]) { g.beginPath(); g.arc(x, y, q * k, -2.25, -.89); g.stroke(); } }, moon = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, .35, 4.4); g.arc(x + r * .5, y - r * .35, r * .82, 3.5, 1.05, true); g.fill(); };
+export const wifi = (g, x, y, c, k = 1) => { g.strokeStyle = c; g.lineWidth = 1.7 * k; for (const q of [3.4, 7, 10.6]) { g.beginPath(); g.arc(x, y, q * k, -2.25, -.89); g.stroke(); } }, moon = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, .35, 4.4); g.arc(x + r * .5, y - r * .35, r * .82, 3.5, 1.05, true); g.fill(); };
 const print = (g, x, y, s, c) => { g.strokeStyle = c; g.lineWidth = s * .07; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const r = s * (.12 + i * .115); g.beginPath(); g.arc(x, y - s * .04, r, Math.PI * (1.02 - i * .03), Math.PI * (1.98 + i * .03)); g.lineTo(x + r * .97, y + s * (.24 - i * .03)); g.moveTo(x - r, y); g.lineTo(x - r * .97, y + s * (.18 - i * .02)); g.stroke(); } };
 export const createM1 = () => createMbp({
   w: LW, h: LH, top: TOP, ls: 'mbp14.data', apps: APPS, dock: DOCK, r: 10, modern: true, mem: { dnd: false, tower: 0 }, paper: prism,
@@ -20,7 +20,7 @@ export const createM1 = () => createMbp({
   },
   lockScreen(g, os, a) { const d = new Date(), f = os.st.finger ? clamp((os.now - os.st.finger) / 420, 0, 1) : 0; g.drawImage(os.paper(), 0, 0, LW, LH); R(g, 0, 0, LW, LH, `rgba(8,8,24,${.3 * (1 - f)})`); g.globalAlpha = Math.min(1, a * 3) * (1 - f * .7); T(g, `${d.getMonth() + 1}月${d.getDate()}日　星期${'日一二三四五六'[d.getDay()]}`, LW / 2, 108, { z: 21, b: 1, a: 'center', c: '#fff' }); T(g, `${d.getHours()}:${pad2(d.getMinutes())}`, LW / 2, 172, { z: 92, b: 1, a: 'center', c: '#fff' }); g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(LW / 2, 508, 40, 0, 7); g.fill(); mark(g, LW / 2, 508, 44, '#fff'); T(g, '訪客', LW / 2, 566, { z: 18, b: 1, a: 'center', c: '#fff' }); print(g, LW / 2 - 118, 604, 25, f ? '#7af09a' : '#fff'); T(g, f ? '已解鎖' : '按右上角指紋鍵或點一下解鎖', LW / 2 + 14, 604, { z: 15, a: 'center', c: '#fff' }); g.globalAlpha = 1; },
 });
-function dictate(os, show) { // 聽寫示範：不使用麥克風，逐字打出一句原創的話
+export function dictate(os, show) { // 聽寫示範：不使用麥克風，逐字打出一句原創的話
   let w = os.top(); if (!w || w.id !== 'write') w = os.open('write'); show('聽寫示範', null, '不會用到你的麥克風'); const s = '早上的風從稜線那一頭吹過來。'; [...s].forEach((c, i) => setTimeout(() => { if (os.wins.includes(w)) w.app.key(c, 'char'); }, 500 + i * 90));
 }
 // 螢幕面板：上緣圓角與瀏海永遠是黑的
