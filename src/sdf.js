@@ -19,7 +19,7 @@ function topology(S, [nx, ny, nz]) {
   return { C, I };
 }
 /** 打包時執行：算出網格並壓成字串。只存內外符號、頂點位置與法線，三角形由符號重建 */
-export function bake(f, lo, hi, s) {
+export function bake(f, lo, hi, s, edges) { // edges：[a, b][]，兩面相交成銳邊的地方；頂點會對齊稜線，避免鋸齒
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / s) + 1), [nx, ny, nz] = n, D = new Float32Array(nx * ny * nz).fill(9), id = (i, j, k) => i + nx * (j + ny * k), B = 6, R = B * s * .9 * 1.75;
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) { // 先粗測，離表面遠的區塊直接跳過
     const d = f(lo[0] + (i + B / 2) * s, lo[1] + (j + B / 2) * s, lo[2] + (k + B / 2) * s), far = Math.abs(d) > R; for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) D[id(a, b, c)] = far ? d : f(lo[0] + a * s, lo[1] + b * s, lo[2] + c * s);
@@ -28,7 +28,7 @@ export function bake(f, lo, hi, s) {
   for (const q of C) {
     const i = q % nx, j = (q / nx | 0) % ny, k = q / (nx * ny) | 0; let x = 0, y = 0, z = 0, w = 0; const at = c => D[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))];
     for (let c = 0; c < 8; c++) for (let b = 1; b < 8; b <<= 1) { if (c & b) continue; const A = at(c), B = at(c | b); if (A < 0 === B < 0) continue; const t = A / (A - B); x += (c & 1) + (b === 1 ? t : 0); y += (c >> 1 & 1) + (b === 2 ? t : 0); z += (c >> 2) + (b === 4 ? t : 0); w++; }
-    const p = [lo[0] + (i + x / w) * s, lo[1] + (j + y / w) * s, lo[2] + (k + z / w) * s]; let g; for (let r = 0; r < 2; r++) { g = grad(f, ...p); const d = Math.max(-s * .5, Math.min(s * .5, f(...p) / Math.max(.4, g[3]))); for (let a = 0; a < 3; a++) p[a] -= g[a] * d; } g = grad(f, ...p, .3);
+    const p = [lo[0] + (i + x / w) * s, lo[1] + (j + y / w) * s, lo[2] + (k + z / w) * s]; let g; for (let r = 0; r < 2; r++) { g = grad(f, ...p); const d = Math.max(-s * .5, Math.min(s * .5, f(...p) / Math.max(.4, g[3]))); for (let a = 0; a < 3; a++) p[a] -= g[a] * d; } if (edges) { let best = 9, to; const c0 = [i, j, k]; for (const E of edges) { if (E.some(h => Math.abs(h(...p)) > s * 1.8)) continue; const o = [...p]; for (let r = 0; r < 10; r++) for (const h of E) { const q = grad(h, ...o, .05), d = h(...o) / Math.max(.4, q[3]); for (let a = 0; a < 3; a++) o[a] -= q[a] * d; } const m = Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (m < best && o.every((v, a) => { const t = (v - lo[a]) / s - c0[a]; return t > -.12 && t < 1.12; }) && E.every(h => Math.abs(h(...o)) < .02)) { best = m; to = o; } } if (to) for (let a = 0; a < 3; a++) p[a] = to[a]; } /* 稜線穿過這一格才對齊 */ g = grad(f, ...p, .3);
     [i, j, k].forEach((c, a) => P.push(Math.max(0, Math.min(255, Math.round(((p[a] - lo[a]) / s - c + 1) * 85))))); // 位置：格子內外各一格，解析度 s/85
     const l = Math.abs(g[0]) + Math.abs(g[1]) + Math.abs(g[2]); let u = g[0] / l, v = g[1] / l; if (g[2] < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)]; const a = Math.round((u + 1) * 2047.5), b = Math.round((v + 1) * 2047.5); P.push(a >> 4, (a & 15) << 4 | b >> 8, b & 255); // 法線：八面體編碼，每軸 12 位元
   }
