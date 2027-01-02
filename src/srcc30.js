@@ -1,0 +1,67 @@
+// 象印 SR-CC30 氣壓式不鏽鋼保溫瓶 3.0 L。單位 mm，y 由桌面量起，出水口朝 +z
+// 寬 175 x 深 230 x 高 325、口徑 70、1.7 kg、容量與保溫效力取自零售商商品頁（ksdenki.com、kakaku.com）；瓶身曲線、按壓板、鎖、提把、出水口形狀、內膽厚度與顏色細節為推定（未查證）。不使用品牌標誌
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { phone, phys, tex, mesh, key, addScreen, start } from './stage.js';
+import { SANS, label } from './slrkit.js';
+import { group, tube, makeGround, mix } from './conkit.js';
+import * as A from './audio.js';
+import { createPot, LW, LH, CAP, CUP } from './srcc30os.js';
+const { PI, sin, cos, min, max, abs } = Math, V2 = THREE.Vector2, m = (c, r = .5, o) => phys({ color: c, roughness: r, ...o }), TC = `"PingFang TC","Noto Sans TC",${SANS}`;
+const COLORS = { xa: { label: '不鏽鋼色', swatch: 'linear-gradient(135deg,#e4e6e8,#8d9196)', steel: 0xc3c6c9, plastic: 0x1d1f22, ink: '#3c4146' }, nz: { label: '銅色', swatch: 'linear-gradient(135deg,#d79a72,#7c4a30)', steel: 0xb57a56, plastic: 0x2a1d17, ink: '#3d2114' } };
+const mSteel = m(0xc3c6c9, .34, { metalness: .88, side: 2 }), mPl = m(0x1d1f22, .42, { side: 2 }), mSoft = m(0x0e0f11, .7, { side: 2 }), mIn = m(0xd2d5d8, .22, { metalness: .9, side: 2 }), mVac = m(0x24446a, .8, { side: 2 }), mSil = m(0xe8e6df, .6, { side: 2 }), mCup = m(0xf3f1ec, .28, { clearcoat: .6, side: 2 }), mTube = m(0xe9edf0, .3, { transparent: true, opacity: .8 }), mWater = m(0x8fc4de, .05, { transparent: true, opacity: .5, side: 2, depthWrite: false }), mGrey = m(0xe9ebe8, .5);
+const turn = (pts, mt, p, cut = 0, seg = 128) => mesh(new THREE.LatheGeometry(pts.map(q => new V2(...q)), seg, cut ? PI / 2 + cut : 0, 2 * PI - 2 * cut), mt, 0, 0, 0, p);
+
+// ---------- 瓶身：雙層不鏽鋼，中間抽真空。剖開的版本少掉 +x 那一塊 ----------
+const OUT = [[0, 24], [70, 24], [78, 26], [80, 33], [80, 226], [77, 236], [60, 246], [38, 250], [35.5, 253]], IN = [[0, 30], [60, 30], [67, 33], [69, 41], [69, 222], [66, 232], [52, 241], [37, 246], [35, 253]], CUT = .78;
+const world = group(phone), pot = group(world, 0, .6, 0), whole = group(pot), half = group(pot), BASE = [[0, 0], [80, 0], [84, 2], [85, 8], [84, 20], [80.3, 27]], COLLAR = [[80.4, 231], [82, 235], [82, 257], [79, 262], [42, 262], [38, 259], [35.2, 251]];
+for (const [g, c] of [[whole, 0], [half, CUT]]) { turn(OUT, mSteel, g, c); turn(IN, mIn, g, c); turn(BASE, mPl, g, c); turn(COLLAR, mPl, g, c); turn([[80.2, 28], [80.7, 29], [80.7, 30.5], [80.2, 31.5]], mSoft, g, c); }
+for (const s of [-1, 1]) { const S = new THREE.Shape([...OUT, ...IN.slice().reverse()].map(q => new V2(...q))), o = mesh(new THREE.ShapeGeometry(S), mVac, 0, 0, 0, half); o.rotation.y = s * CUT; for (const P of [OUT, IN]) { const t = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(q => new THREE.Vector3(...q, 0)), false, 'catmullrom', .05), 160, .75, 6), mSteel, 0, 0, 0, half); t.rotation.y = s * CUT; } }
+const foot = label(120, 40, g => { g.fillStyle = '#9a9ea3'; g.font = `600 7px ${TC}`; g.fillText('愛好者網頁重現，非原廠產品', 0, -9); g.font = `500 5.5px ${TC}`; g.fillText('3.0 L　175 x 230 x 325 mm　1.7 kg', 0, 3); g.fillText('不鏽鋼真空雙層　口徑 70 mm', 0, 13); }, pot, 0, -.15, 0, 12); foot.rotation.x = PI / 2;
+const inks = [], wrap = (w, h, y, draw) => { const t = tex(w, h, 12, (g, c = COLORS.xa.ink) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.translate(w / 2, h / 2); draw(g); }), a = w / 80.15, o = mesh(new THREE.CylinderGeometry(80.15, 80.15, h, 40, 1, true, -a / 2, a), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, depthWrite: false }), 0, y, 0, pot); o.rotation.y = .62; o.castShadow = false; inks.push(t); };
+wrap(64, 26, 58, g => { g.font = `700 11px ${SANS}`; g.fillText('3.0 L', 0, -4); g.font = `500 4.6px ${SANS}`; g.fillText('STAINLESS VACUUM AIR POT', 0, 7); });
+
+// ---------- 出水口、吸水管、提把 ----------
+const MZ = 123, NY = 222; mesh(new RoundedBoxGeometry(46, 28, 62, 6, 11), mPl, 0, 243, 102, pot); mesh(new THREE.CylinderGeometry(10, 8.5, 12, 40), mSoft, 0, 228, MZ, pot); mesh(new THREE.CylinderGeometry(6, 6, .6, 32), mSil, 0, NY - .1, MZ, pot);
+const pipe = group(pot); mesh(new THREE.CylinderGeometry(4.2, 4.2, 214, 24), mTube, 0, 143, 0, pipe); tube([[0, 248, 0], [0, 254, 8], [0, 253, 40], [0, 246, 100], [0, 232, MZ]], 4.2, mTube, pipe, 60);
+const bail = group(pot, 0, 247, 0); { const P = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * PI; P.push([83.5 * cos(a), 9 + 83.5 * sin(a), 0]); } tube([[83.5, -1, 0], ...P, [-83.5, -1, 0]], 4, mPl, bail, 120); for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(8, 8, 5.5, 36).rotateZ(PI / 2), mPl, s * 84, 0, 0, bail); const g = mesh(new RoundedBoxGeometry(62, 9, 15, 5, 4), mPl, 0, 92.5, 0, bail); key(g, 'bail', bail); } bail.userData.fixed = 1;
+mesh(new RoundedBoxGeometry(44, 15, 18, 4, 4), mPl, 0, 254, -83, pot);
+
+// ---------- 上蓋：以背後為軸掀開；頂面是按壓板和鎖 ----------
+const HY = 264, HZ = -78, lid = group(pot, 0, HY, HZ), L = group(lid, 0, -HY, -HZ), plate = group(L); lid.userData.fixed = plate.userData.fixed = 1;
+key(turn([[0, 262.6], [70, 262.6], [77, 264], [78.5, 270], [78, 296], [75, 306], [66, 312], [58.5, 313.5], [57, 311], [57, 294], [0, 294]], mPl, L), 'cover', lid); turn([[0, 250], [30, 250], [33.5, 252], [34, 262.5]], mSil, L); turn([[78.7, 271], [79, 272], [79, 274], [78.7, 275]], mSteel, L);
+key(turn([[55.5, 298], [55.8, 314], [54.5, 318], [50, 321.5], [36, 324.4], [0, 325]], mPl, plate), 'pump', plate); { const o = label(50, 30, g => { g.fillStyle = '#d9dcdf'; g.beginPath(); g.moveTo(-6, -7); g.lineTo(6, -7); g.lineTo(0, 1); g.fill(); g.font = `700 7px ${SANS}`; g.fillText('PUSH', 0, 9); }, plate, 0, 325.3, -8, 16); o.rotation.x = -PI / 2; }
+const slot = group(plate, 0, 322.8, 38); slot.rotation.x = .2; const knob = group(slot); key(mesh(new RoundedBoxGeometry(30, 1.2, 11, 3, .5), mSoft, 0, .5, 0, slot), 'lock', knob); knob.userData.fixed = 1; const mKnob = m(0xd9dcdf, .4); key(mesh(new RoundedBoxGeometry(13, 4, 8, 4, 1.4), mKnob, 0, 2.6, 0, knob), 'lock', knob);
+
+// ---------- 水、杯子、水壺、蒸氣 ----------
+const rIn = y => { for (let i = 1; i < IN.length; i++) if (y <= IN[i][1] && IN[i][1] > IN[i - 1][1]) return mix(IN[i - 1][0], IN[i][0], (y - IN[i - 1][1]) / (IN[i][1] - IN[i - 1][1])); return 35; }, LV = [[0, 30]]; for (let y = 30.5, v = 0; y <= 252; y += .5) LV.push([v += PI * rIn(y - .25) ** 2 * .5 / 1000, y]);
+if (LV.at(-1)[0] < CAP) throw Error('內膽容量不足 3.0 L'); const level = ml => LV.find(q => q[0] >= ml)?.[1] ?? 252;
+const wat = group(pot); let wet = -1; const fillTo = y => { if (abs(y - wet) < .2) return; wet = y; for (const o of [...wat.children]) { o.geometry.dispose(); wat.remove(o); } if (y > 31) turn([...IN.filter(q => q[1] < y).map(q => [max(0, q[0] - .6), q[1] + .5]), [rIn(y) - .6, y], [0, y]], mWater, wat, 0, 72).castShadow = false; };
+const mug = group(world, 0, 0, MZ); mug.userData.fixed = 1; key(turn([[0, 3], [26, 3], [30, 7], [31, 14], [31, 89], [32.5, 91], [34, 89], [34, 12], [31, 2], [26, 0], [0, 0]].reverse(), mCup, mug), 'cup', mug); tube([[33, 74, 0], [48, 74, 0], [55, 60, 0], [53, 38, 0], [33, 26, 0]], 4, mCup, mug, 60); mug.rotation.y = -.5;
+const tea = mesh(new THREE.CircleGeometry(30.9, 48).rotateX(-PI / 2), m(0xa9d2e4, .05, { transparent: true, opacity: .75 }), 0, 4, 0, mug); tea.castShadow = false;
+const jet = (r, p) => { const o = mesh(new THREE.CylinderGeometry(r, r * .8, 1, 16), m(0xbfe3f2, .05, { transparent: true, opacity: .75 }), 0, 0, 0, p); o.castShadow = false; return o; }, run = jet(2.6, world), pour = jet(5, world), flow = (o, on, x, z, a, b) => { o.visible = on; o.position.set(x, on ? (a + b) / 2 : -9000, z); o.scale.y = max(.01, a - b); };
+const jug = group(world), jb = group(jug, 46, -130, 0); turn([[0, 0], [46, 0], [48, 4], [45, 100], [42, 122], [45, 131], [43.5, 131], [40, 122], [43, 98], [45, 5], [0, 3]], mIn, jb); tube([[44, 112, 0], [82, 108, 0], [84, 60, 0], [46, 30, 0]], 5, mSoft, jb, 60);
+const puffT = tex(64, 64, 2, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.5)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }), puffs = Array.from({ length: 10 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffT, transparent: true, depthWrite: false })); world.add(s); return s; });
+// ---------- 剖面標示 ----------
+const notes = group(half); for (const [s, y, z, w] of [['真空層', 190, -53, 30], ['不鏽鋼內膽', 130, -47, 36], ['吸水管', 75, -3, 80]]) { const W = w + 70, o = label(W, 14, g => { g.strokeStyle = g.fillStyle = '#16191d'; g.lineWidth = .9; g.beginPath(); g.arc(-W / 2 + 2, 0, 1.6, 0, 7); g.fill(); g.beginPath(); g.moveTo(-W / 2 + 2, 0); g.lineTo(-W / 2 + w, 0); g.stroke(); g.textAlign = 'left'; g.font = `600 10px ${TC}`; g.fillText(s, -W / 2 + w + 3, .5); }, notes, 82, y, z - W / 2, 10); o.rotation.y = PI / 2; }
+// ---------- 桌上的水溫計（示範用配件，不是原廠附件） ----------
+const dev = group(world, 168, 0, 52); dev.rotation.y = .16; mesh(new RoundedBoxGeometry(82, 62, 16, 6, 5), mGrey, 0, 31, -9, dev); const lcd = addScreen(69, 69 * LH / LW, 32, -.9, LH, 69, 69 * LH / LW, dev, LW, 4, 2); makeGround(world);
+
+const V = (a, b, more) => ({ front: [a, b], back: [a + PI, b], left: [a + 1.3, b], right: [a - 1.3, b], top: [a, 1.3], ...more }), VIEW = { all: V(-.5, .2), pot: V(-.6, .16), top: V(-.3, .85), spout: V(-.75, .12), mouth: V(-.25, .95), in: V(-PI / 2 + .05, .1), base: V(-.3, -1.15), lcd: V(-.16, .06) }, views = { ...VIEW.all }, P = { op: 0, bail: 0, jug: 0 };
+let os, focus = 'all', first = true, at = null, open = 0; const near = (a, b, k, e = .002) => abs(b - a) < e ? b : a + (b - a) * k, click = i => document.querySelector(i).click();
+const note = document.createElement('div'); note.setAttribute('role', 'status'); note.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:7px;background:rgba(255,255,255,.7);color:#1b1f26;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .25s;opacity:0'; document.body.append(note); const place = () => { const n = innerWidth <= 900; note.style.top = n ? '44px' : 'auto'; note.style.bottom = n ? 'auto' : '26px'; }; place(); addEventListener('resize', place);
+start({
+  spec: { id: 'srcc30', name: 'SR-CC30' }, createOS: (s, hw) => { os = createPot(s, hw); const k0 = os.key; os.key = id => id === 'bail' ? click('#dock') : k0(id); return os; }, touch: { w: lcd.w, h: lcd.h, W: LW, H: LH }, colors: COLORS, half: 190, wide: 170, fov: 18, near: 30, far: 6000, deep: 480, sun: 300, from: 1.3, tilt: 1.5, shade: [.001, .001], lcd, multi: true, sticks: [], cover: group(world), coverView: 'front', ringView: null, views,
+  keymap: { ' ': 'pump', Enter: 'pump', k: 'lock', o: 'cover', l: 'cover', f: 'hot', i: 'ice', x: 'empty', c: 'cup', t: 'hour', h: 'bail', ArrowUp: null, ArrowDown: null, ArrowLeft: null, ArrowRight: null, Backspace: null, q: null, w: null, '+': null, '=': null, '-': null },
+  focus(f) { focus = f; Object.assign(views, VIEW[f]); if (f === 'mouth' && !os.st.lid) click('#cover'); }, moveCover(v) { open = v; }, moveDock() {},
+  step(dt, t) {
+    const st = os.st, kk = r => first ? 1 : 1 - Math.exp(-dt * r); P.op = near(P.op, focus === 'in' ? 1 : 0, kk(6)); P.bail = near(P.bail, st.handle && !st.lid ? 1 : 0, kk(8)); P.jug = near(P.jug, st.fill ? 1 : 0, kk(9));
+    const cut = P.op > .02; whole.position.y = cut ? -9000 : 0; whole.visible = !cut; half.position.y = cut ? 0 : -9000; half.visible = cut; lid.rotation.x = -open * 1.75; lid.position.y = HY + P.op * 62; plate.position.y = -st.down * 13; knob.position.x = near(knob.position.x, st.lock ? 7.5 : -7.5, kk(18)); mKnob.color.setHex(st.lock ? 0xd0442c : 0xd9dcdf); bail.rotation.x = -PI / 2 * (1 - P.bail) - .02; bail.visible = !cut; bail.position.y = cut ? -9000 : 247; const aside = cut || focus === 'base'; dev.visible = !aside; dev.position.y = aside ? -9000 : 0; mug.visible = focus !== 'base'; mug.position.y = mug.visible ? 0 : -9000;
+    const y = level(st.vol); fillTo(st.vol > 1 ? y : 0); const cy = 4 + st.cup / CUP * 80; tea.visible = st.cup > 1; tea.position.y = cy; flow(run, st.flow > 0, 0, MZ, NY, cy);
+    jug.visible = P.jug > .03; jug.position.set(16 + (1 - P.jug) * 60, jug.visible ? 318 + (1 - P.jug) * 40 : -9000, 8); jug.rotation.z = P.jug * 1.45; flow(pour, !!st.fill && P.jug > .8, 12, 8, 324, max(32, y));
+    const a = st.cup > 20 && st.cupT > 50, b = open > .5 && os.hot; puffs.forEach((s, i) => { const q = i < 5, u = (t / 2600 + i / 5) % 1; s.visible = q ? a : b; s.position.set(sin(i * 2 + u * 4) * 9, s.visible ? (q ? cy + 8 : 262) + u * 90 : -9000, q ? MZ : 0); s.scale.setScalar(26 + u * 46); s.material.opacity = sin(u * PI) * .5; }); A.setNoise(st.flow || st.fill && P.jug > .8 ? .05 : 0);
+    const G = { all: [44, 158, 18, 196, 168], pot: [0, 165 + open * 50, 20, 186 + open * 40, 130], top: [0, 300, 0, 105, 105], spout: [0, 150, 90, 125, 100], mouth: [0, 262, 0, 100 + open * 20, 100], in: [0, 190, -10, 215, 150], base: [0, 20, 0, 110, 110], lcd: [168, 32, 52, 46, 54] }[focus]; at = at ? at.map((v, i) => near(v, G[i], kk(6), .01)) : [...G]; world.position.set(-at[0], -at[1], -at[2]); this.half = at[3]; this.wide = at[4];
+    const s = os.caption; if (s && note.textContent !== s) note.textContent = s; note.style.opacity = s ? 1 : 0; first = false;
+  },
+  paint(C) { mSteel.color.setHex(C.steel); mPl.color.setHex(C.plastic); for (const t of inks) t.redraw(C.ink); }, light() {},
+});
